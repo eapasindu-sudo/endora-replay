@@ -29,6 +29,9 @@ public sealed class AppSettings
     /// <summary>Web scoreboard keyed over the ATEM Program (DSK 2 or upstream key 1).</summary>
     public ScoreboardSettings Scoreboard { get; set; } = new();
 
+    /// <summary>vMix replay mode: vMix makes the replays, Endora cuts the ATEM and hides the scoreboard.</summary>
+    public Vmix.VmixSettings Vmix { get; set; } = new();
+
     [JsonIgnore]
     public VideoFormat Format => Model.VideoFormat.Parse(VideoFormat);
 
@@ -82,6 +85,7 @@ public sealed class AppSettings
             problems.Add("Endora stinger IN is selected but no stinger file is configured.");
         if (Automation.TransitionOut == TransitionMode.EndoraStinger && string.IsNullOrWhiteSpace(Automation.StingerOutFile ?? Automation.StingerInFile))
             problems.Add("Endora stinger OUT is selected but no stinger file is configured.");
+        problems.AddRange(Vmix.Validate(this));
         return problems;
     }
 

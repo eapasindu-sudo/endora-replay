@@ -23,6 +23,8 @@ public static class LogCategory
     public const string Playback = "PLAY";
     public const string Output = "OUT";
     public const string Atem = "ATEM";
+    public const string Vmix = "VMIX";
+    public const string Scoreboard = "SCORE";
     public const string Automation = "AUTO";
     public const string Storage = "DISK";
     public const string Remote = "REMOTE";
