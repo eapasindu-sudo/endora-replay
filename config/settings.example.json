@@ -66,5 +66,29 @@
     "checkAutomatically": true,
     "repositoryUrl": "https://github.com/eapasindu-sudo/endora-replay",
     "includePrereleases": false
+  },
+  "vmix": {
+    "enabled": true,
+    "host": "192.168.10.20",
+    "port": 8099,
+    "replayInput": "Replay",
+    "blackInput": "Black",
+    "trigger": "ReplayPlays",
+    "auto": true,
+    "atemInput": 5,
+    "transitionIn": "VmixStinger",
+    "transitionOut": "VmixStinger",
+    "mixStyle": "Mix",
+    "stingerNumber": 1,
+    "stingerCoverMs": 500,
+    "stingerDurationMs": 1200,
+    "stingerKeyer": 1,
+    "vmixDelayMs": 80,
+    "returnTo": "PreviousProgram",
+    "returnInput": 1,
+    "stopHoldMs": 300,
+    "maxReplaySeconds": 30,
+    "onDisconnect": "StayAndAlert",
+    "scoreboardBackDelayMs": 500
   }
 }

@@ -6,6 +6,7 @@ using EndoraReplay.Core.Automation;
 using EndoraReplay.Core.Config;
 using EndoraReplay.Core.Input;
 using EndoraReplay.Core.Services;
+using EndoraReplay.Core.Vmix;
 using EndoraReplay.Hardware;
 using EndoraReplay.Hardware.Midi;
 using EndoraReplay.Hardware.Video;
@@ -41,6 +42,7 @@ public sealed class AppHost : IAsyncDisposable
     public RemoteServer Remote { get; private set; } = null!;
     public WinMmMidiInput Midi { get; } = new();
     public ScoreboardOutput Scoreboard { get; private set; } = null!;
+    public VmixReplayService Vmix { get; private set; } = null!;
     private MidiMapper _midiMap = new(new MidiSettings());
 
     /// <summary>While set (by the settings window), MIDI messages go here to be learned instead of running actions.</summary>
@@ -122,6 +124,11 @@ public sealed class AppHost : IAsyncDisposable
         op.ScoreboardToggle = ToggleScoreboard;
         Automation.StateChanged += OnReplayStateForScoreboard;
         StartScoreboard();
+        Vmix = new VmixReplayService(new VmixClient(), Atem, new ScoreboardControl(this), Diagnostics, Clock,
+            () => Automation.OverrideActive, s.Vmix);
+        op.VmixHandler = HandleVmixAction;
+        if (s.Vmix.Enabled) _progress?.Report("Connecting to vMix…");
+        Vmix.Start();
         _ = Task.Run(StartCaptureAsync);
     }
 
@@ -217,6 +224,26 @@ public sealed class AppHost : IAsyncDisposable
         }
     }
 
+    /// <summary>In vMix replay mode REPLAY cuts to the vMix replay and LIVE / STOP go back to live.</summary>
+    private (bool, string?) HandleVmixAction(string action)
+    {
+        if (!Settings.Vmix.Enabled) return (false, null);
+        switch (action)
+        {
+            case Core.Input.OperatorActions.Replay: Vmix.CutToReplay(); return (true, null);
+            case Core.Input.OperatorActions.Live or Core.Input.OperatorActions.Stop: Vmix.BackToLive(); return (true, null);
+            default: return (false, null);
+        }
+    }
+
+    private sealed class ScoreboardControl(AppHost host) : IScoreboardControl
+    {
+        public bool Enabled => host.Settings.Scoreboard.Enabled;
+        public bool HideDuringReplay => host.Settings.Scoreboard.HideDuringReplay;
+        public bool OnAir => host.ScoreboardOnAir;
+        public string? Set(bool onAir) => host.SetScoreboard(onAir);
+    }
+
     public bool ScoreboardOnAir => Settings.Scoreboard.Keyer == ScoreboardKeyer.UpstreamKey1
         ? Atem.Snapshot.IsUpstreamKeyOnAir(1)
         : Atem.Snapshot.IsDownstreamKeyOnAir(2);
@@ -226,6 +253,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         // The operator's own choice wins over bringing it back after a replay.
         _scoreboardHiddenForReplay = false;
+        Vmix?.ForgetScoreboardHidden();
         return SetScoreboard(!ScoreboardOnAir);
     }
 
@@ -303,6 +331,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         var old = Settings;
         RestartRequired |= old.VideoFormat != updated.VideoFormat
+            || old.Vmix.Enabled != updated.Vmix.Enabled
             || old.Buffer.DataFolder != updated.Buffer.DataFolder
             || old.Output.Kind != updated.Output.Kind
             || old.Output.Holding != updated.Output.Holding
@@ -331,6 +360,7 @@ public sealed class AppHost : IAsyncDisposable
             if (display is DisplayReplayOutput d) d.MoveTo(updated.Output.DisplayDevice);
         }
         StartScoreboard();
+        await Vmix.ApplyAsync(old.Vmix).ConfigureAwait(false);
         if (restartCapture) await StartCaptureAsync().ConfigureAwait(false);
         Diagnostics.Info(LogCategory.App, "Settings applied" + (RestartRequired ? " (restart Endora to apply output/format/folder changes)" : ""));
     }
@@ -349,6 +379,7 @@ public sealed class AppHost : IAsyncDisposable
         to.KeyBindings = copy.KeyBindings;
         to.Midi = copy.Midi;
         to.Scoreboard = copy.Scoreboard;
+        to.Vmix = copy.Vmix;
         to.Ui = copy.Ui;
         to.VideoFormat = copy.VideoFormat;
     }
@@ -364,6 +395,7 @@ public sealed class AppHost : IAsyncDisposable
         await _housekeeping.CancelAsync().ConfigureAwait(false);
         Midi.Dispose();
         await Remote.DisposeAsync().ConfigureAwait(false);
+        await Vmix.DisposeAsync().ConfigureAwait(false);
         await Automation.DisposeAsync().ConfigureAwait(false);
         await Atem.DisposeAsync().ConfigureAwait(false);
         await Capture.DisposeAsync().ConfigureAwait(false);

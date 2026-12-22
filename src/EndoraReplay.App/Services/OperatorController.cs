@@ -79,6 +79,9 @@ public sealed class OperatorController : IRemoteHandler
     /// <summary>Puts the scoreboard (ATEM DSK 2 or upstream key 1) on or off air; set by the app host.</summary>
     public Func<string?>? ScoreboardToggle { get; set; }
 
+    /// <summary>vMix replay mode: takes REPLAY / LIVE / STOP before Endora's own replay engine sees them.</summary>
+    public Func<string, (bool Handled, string? Error)>? VmixHandler { get; set; }
+
     /// <summary>Stinger played between the clips of a highlights package, and the compositor that blends it; set by the app host.</summary>
     public Func<(IFrameSequence Frames, int CutFrame)?>? BetweenStinger { get; set; }
     public IFrameCompositor? Compositor { get; set; }
@@ -110,6 +113,7 @@ public sealed class OperatorController : IRemoteHandler
 
     private string? Run(string action, double? value, string? text, long? clipId, string origin)
     {
+        if (VmixHandler?.Invoke(action) is { Handled: true } vmix) return vmix.Error;
         if (action.StartsWith("Camera", StringComparison.Ordinal) && int.TryParse(action.AsSpan(6), out var cam))
             return SelectCamera(cam);
 

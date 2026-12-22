@@ -99,6 +99,20 @@ With **Endora stinger video**:
 - [ ] Zoom/pan: wheel, drag, keys and a MIDI knob; the replay output stays smooth at 4×.
 - [ ] Export MP4: a clip and a 3-clip package export, play in VLC and the Windows player; note which codec was used.
 
+## 5e. vMix replay mode (untested on hardware)
+
+Setup: vMix output → ATEM IN 5, scoreboard display → ATEM IN 6 (DSK 2), stinger in vMix Stinger 1, black Colour input called "Black".
+
+- [ ] Settings → vMix replay shows "Connected to vMix" with the replay input found.
+- [ ] Play the replay in vMix: the stinger plays over the live camera, the ATEM cuts to IN 5 under the stinger with no flash of black or of the old camera, the scoreboard goes off.
+- [ ] Stop the replay in vMix: the stinger plays over the replay, the ATEM cuts back to the camera that was on before, the scoreboard comes back.
+- [ ] Tune "vMix delay" and "Cover point" until the cut is hidden. Note the values: ______ ms / ______ ms.
+- [ ] A short pause (under the "ignore a pause" time) does not end the replay.
+- [ ] Cut ATEM Program to another camera by hand during a replay: Endora stops the cycle and does not cut back.
+- [ ] Pull the vMix network cable during a replay: Endora alerts and stays (or goes live, if set); BACK TO LIVE works.
+- [ ] CUT TO REPLAY / BACK TO LIVE buttons, Space / Enter and the phone REPLAY / LIVE buttons all work with auto off.
+- [ ] Scoreboard ON / OFF buttons work, and a scoreboard the operator took off is not put back after a replay.
+
 ## 6. Phone remote
 
 - [ ] iPhone (Safari) and Android (Chrome) on the same Wi-Fi scan the QR and connect. Windows Firewall prompt allowed for private networks.

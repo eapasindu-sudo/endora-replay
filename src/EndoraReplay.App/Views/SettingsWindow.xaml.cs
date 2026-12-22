@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using EndoraReplay.Core.Vmix;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -25,10 +26,11 @@ namespace EndoraReplay.App.Views;
 /// </summary>
 public partial class SettingsWindow : Window
 {
-    public enum Page { Inputs, Atem, Output, Shortcuts, Midi, Remote, Diagnostics }
+    public enum Page { Vmix, Inputs, Atem, Output, Shortcuts, Midi, Remote, Diagnostics }
 
     private static readonly (Page Page, string Title, string Sub)[] Pages =
     [
+        (Page.Vmix, "vMix replay", "vMix connection, auto cut, stinger"),
         (Page.Inputs, "Capture inputs", "Cameras, Program feed, buffer"),
         (Page.Atem, "ATEM & automation", "Replay input, transitions, stinger"),
         (Page.Output, "Output & storage", "HDMI out to ATEM, holding frame"),
@@ -86,6 +88,7 @@ public partial class SettingsWindow : Window
         if (p != Page.Midi) StopMidiLearn();
         PageHost.Content = p switch
         {
+            Page.Vmix => BuildVmix(),
             Page.Inputs => BuildInputs(),
             Page.Atem => BuildAtem(),
             Page.Output => BuildOutput(),
@@ -898,6 +901,104 @@ public partial class SettingsWindow : Window
 
     private SolidColorBrush B(string key) => (SolidColorBrush)FindResource(key);
     private Style S(string key) => (Style)FindResource(key);
+
+    // ================= vMix replay =================
+
+    private FrameworkElement BuildVmix()
+    {
+        var root = PageRoot("vMix replay", "vMix makes the replays. Endora watches vMix: when the vMix replay plays it cuts the ATEM to the vMix input " +
+            "(with the vMix stinger over the live camera), hides the scoreboard, and brings everything back when the replay ends.");
+        var v = _edit.Vmix;
+        var snap = _host.Atem.Snapshot;
+        var vs = _host.Vmix.VmixState;
+
+        var mode = Card(root, "Mode");
+        Toggle(mode, "vMix replay mode", v.Enabled, x => { v.Enabled = x; Changed(); Rebuild(); },
+            "On: the operator screen shows the vMix flow and vMix drives the ATEM. Restart Endora after changing this.");
+        if (!v.Enabled) return root;
+
+        var conn = Card(root, "1 · vMix");
+        Field(conn, "vMix PC address", TextBox(v.Host, x => { v.Host = x.Trim(); Changed(); }), "IP address of the PC running vMix (127.0.0.1 if it is this PC).");
+        Field(conn, "TCP API port", IntBox(v.Port, x => { v.Port = x; Changed(); }), "vMix uses 8099.");
+        var inputNames = vs.Inputs.Select(i => i.Title).Distinct().ToList();
+        Field(conn, "Replay input", EditableCombo(inputNames, v.ReplayInput, x => { v.ReplayInput = x.Trim(); Changed(); }),
+            "The vMix Replay input: its title, number or key. The list comes from vMix when connected.");
+        Field(conn, "Black input", EditableCombo(inputNames, v.BlackInput ?? "", x => { v.BlackInput = string.IsNullOrWhiteSpace(x) ? null : x.Trim(); Changed(); }),
+            "A black Colour input in vMix. Endora shows it on the vMix output between replays, so the stinger plays over black.");
+        Field(conn, "Start when", Combo(new[]
+        {
+            ("The replay input plays (Endora switches vMix)", VmixTrigger.ReplayPlays),
+            ("The replay input goes to the vMix output (vMix operator switches)", VmixTrigger.ReplayOnVmixOutput),
+        }, v.Trigger, x => { v.Trigger = x; Changed(); }), null);
+        Field(conn, "vMix monitor", Combo(new[] { ("None", (int?)null) }.Concat(Enumerable.Range(1, 8).Select(i => ($"Capture input {i} · {_edit.Sources.FirstOrDefault(s => s.SourceId == i)?.Name}", (int?)i))),
+            v.PreviewSourceId, x => { v.PreviewSourceId = x; Changed(); }), "Optional: a capture input that sees the vMix output, to show it on the operator screen.");
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        Field(conn, "Status", status, null);
+
+        var atem = Card(root, "2 · ATEM auto cut");
+        var inputs = Enumerable.Range(1, 8).Select(i => ($"Input {i} · {snap.InputName(i)}", i)).ToList();
+        Field(atem, "vMix output is on", Combo(inputs, v.AtemInput, x => { v.AtemInput = x; Changed(); }), "The ATEM HDMI input the vMix output is plugged into.");
+        var modes = new[] { ("Cut", VmixTransition.Cut), ("Mix (ATEM AUTO)", VmixTransition.Mix), ("vMix stinger", VmixTransition.VmixStinger) };
+        Field(atem, "Cut into replay", Combo(modes, v.TransitionIn, x => { v.TransitionIn = x; Changed(); Rebuild(); }), null);
+        Field(atem, "Back to live", Combo(modes, v.TransitionOut, x => { v.TransitionOut = x; Changed(); Rebuild(); }), null);
+        if (v.TransitionIn == VmixTransition.Mix || v.TransitionOut == VmixTransition.Mix)
+            Field(atem, "ATEM style for Mix", Combo(new[] { ("Mix", AtemTransitionStyle.Mix), ("Dip", AtemTransitionStyle.Dip), ("Wipe", AtemTransitionStyle.Wipe), ("DVE", AtemTransitionStyle.Dve) },
+                v.MixStyle, x => { v.MixStyle = x; Changed(); }), null);
+        Field(atem, "Return to", Combo(new[] { ("The camera that was on air before", VmixReturnTo.PreviousProgram), ("Always the input below", VmixReturnTo.FixedInput) },
+            v.ReturnTo, x => { v.ReturnTo = x; Changed(); }), null);
+        Field(atem, "Return input", Combo(inputs, v.ReturnInput, x => { v.ReturnInput = x; Changed(); }), "Used when the camera before is unknown, or always if chosen above.");
+        Field(atem, "vMix delay (ms)", IntBox(v.VmixDelayMs, x => { v.VmixDelayMs = x; Changed(); }),
+            "Time for a vMix change to reach the ATEM. Endora waits this long before keying or cutting. Raise it if the ATEM cuts before vMix has switched.");
+        Toggle(atem, "Automatic", v.Auto, x => { v.Auto = x; Changed(); }, "Off: only CUT TO REPLAY and BACK TO LIVE switch the ATEM.");
+
+        if (v.TransitionIn == VmixTransition.VmixStinger || v.TransitionOut == VmixTransition.VmixStinger)
+        {
+            var st = Card(root, "3 · vMix stinger");
+            st.Children.Add(Note("Load the stinger video into a vMix stinger slot (on a black background). Endora tells vMix to play it on the replay output, " +
+                "keys that ATEM input over the live camera so the stinger shows on top, and cuts the ATEM when the stinger covers the picture. " +
+                "Test the timing with your vMix and ATEM before going live.", "Dim"));
+            Field(st, "vMix stinger slot", Combo(Enumerable.Range(1, 8).Select(i => ($"Stinger {i}", i)), v.StingerNumber, x => { v.StingerNumber = x; Changed(); }), null);
+            Field(st, "Cover point (ms)", IntBox(v.StingerCoverMs, x => { v.StingerCoverMs = x; Changed(); }),
+                "From the start of the stinger to the frame where it fills the screen. Same as the stinger's cut point in vMix.");
+            Field(st, "Stinger length (ms)", IntBox(v.StingerDurationMs, x => { v.StingerDurationMs = x; Changed(); }), "The ATEM key comes off after this.");
+            Field(st, "ATEM keyer", Combo(new[] { ("DSK 1", 1), ("DSK 2", 2) }, v.StingerKeyer, x => { v.StingerKeyer = x; Changed(); }),
+                "DSK 1 by default: DSK 2 is the scoreboard.");
+        }
+
+        var sc = Card(root, "Scoreboard");
+        var sb = _edit.Scoreboard;
+        sc.Children.Add(Note(sb.Enabled ? $"Scoreboard on ATEM IN {sb.AtemInput}, {(sb.Keyer == ScoreboardKeyer.Dsk2 ? "DSK 2" : "upstream key 1")}. Link and display output: Output & storage page." :
+            "The scoreboard is not set up. Set its link, display output and ATEM input on the Output & storage page.", sb.Enabled ? "Dim" : "Amber"));
+        Toggle(sc, "Hide during vMix replay", sb.HideDuringReplay, x => { sb.HideDuringReplay = x; Changed(); }, "Comes back when the replay ends, if it was on air before.");
+        Field(sc, "Put back after (ms)", IntBox(v.ScoreboardBackDelayMs, x => { v.ScoreboardBackDelayMs = x; Changed(); }), null);
+
+        var safety = Card(root, "Safety");
+        Field(safety, "If vMix disconnects", Combo(new[] { ("Stay on the current picture and alert", VmixDisconnectAction.StayAndAlert), ("Go back to live", VmixDisconnectAction.BackToLive) },
+            v.OnDisconnect, x => { v.OnDisconnect = x; Changed(); }), null);
+        Field(safety, "Ignore a pause shorter than (ms)", IntBox(v.StopHoldMs, x => { v.StopHoldMs = x; Changed(); }), "A quick pause in vMix does not end the replay.");
+        Field(safety, "Longest replay (s)", IntBox(v.MaxReplaySeconds, x => { v.MaxReplaySeconds = x; Changed(); }), "Back to live if vMix never stops. 0 = no limit.");
+        safety.Children.Add(Note("If the ATEM operator cuts Program away from the vMix input during a replay, Endora stops the cycle and does not fight them.", "Dim"));
+
+        _refreshPage = () =>
+        {
+            var svc = _host.Vmix;
+            var st = svc.VmixState;
+            var replay = st.Find(v.ReplayInput);
+            status.Text = !svc.VmixConnected ? $"Not connected to {_host.Settings.Vmix.Host}:{_host.Settings.Vmix.Port}. Apply to reconnect." :
+                $"Connected to vMix {st.Version} · {st.Inputs.Count} inputs · replay input {(replay is null ? "NOT FOUND" : replay.ToString())}" +
+                (st.Find(v.BlackInput) is null && v.BlackInput is not null ? $" · black input \"{v.BlackInput}\" NOT FOUND" : "");
+            status.Foreground = svc.VmixConnected && replay is not null ? B("Green") : B("Amber");
+        };
+        return root;
+    }
+
+    private static ComboBox EditableCombo(IEnumerable<string> values, string current, Action<string> set)
+    {
+        var c = new ComboBox { IsEditable = true, ItemsSource = values.ToList(), Text = current, HorizontalAlignment = HorizontalAlignment.Stretch };
+        c.AddHandler(System.Windows.Controls.Primitives.TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => set(c.Text)));
+        c.SelectionChanged += (_, _) => { if (c.SelectedItem is string sel) set(sel); };
+        return c;
+    }
 
     private VideoFormat? SafeFormat()
     {

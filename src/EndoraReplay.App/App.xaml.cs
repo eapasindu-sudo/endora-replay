@@ -37,7 +37,7 @@ public partial class App : Application
         // Keep the loading screen up long enough to be seen, without delaying a slow start further.
         var minimum = TimeSpan.FromSeconds(1.5) - (DateTime.UtcNow - shownAt);
         if (minimum > TimeSpan.Zero) await Task.Delay(minimum);
-        var main = new MainWindow(_host);
+        Window main = _host.Settings.Vmix.Enabled ? new VmixWindow(_host) : new MainWindow(_host);
         MainWindow = main;
         main.Show();
         splash.Close();
