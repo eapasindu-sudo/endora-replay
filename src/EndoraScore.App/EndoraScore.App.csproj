@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Endora Score: the laptop app. Shows the score web link and the playout's live NDI feed on the laptop's HDMI output into the ATEM. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>EndoraScore.App</RootNamespace>
+    <AssemblyName>EndoraScore</AssemblyName>
+    <Product>Endora Score</Product>
+    <ApplicationIcon>..\EndoraReplay.App\Assets\endora.ico</ApplicationIcon>
+    <StartupObject>EndoraScore.App.Program</StartupObject>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4078.44" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with Endora Replay so both apps look and behave the same. -->
+    <Page Include="..\EndoraReplay.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
+    <Compile Include="..\EndoraReplay.App\Output\DisplayInfo.cs" Link="Shared\DisplayInfo.cs" />
+    <Compile Include="..\EndoraReplay.App\Services\UpdateService.cs" Link="Shared\UpdateService.cs" />
+    <Compile Include="..\EndoraReplay.App\Services\NdiRuntimeInstaller.cs" Link="Shared\NdiRuntimeInstaller.cs" />
+    <Resource Include="..\EndoraReplay.App\Assets\endora.ico" Link="Assets\endora.ico" />
+    <Resource Include="..\EndoraReplay.App\Assets\endora-mark.png" Link="Assets\endora-mark.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EndoraReplay.Core\EndoraReplay.Core.csproj" />
+    <ProjectReference Include="..\EndoraReplay.Hardware\EndoraReplay.Hardware.csproj" />
+  </ItemGroup>
+</Project>

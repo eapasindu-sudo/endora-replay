@@ -55,6 +55,11 @@ jobs:
           dotnet publish src/EndoraReplay.App/EndoraReplay.App.csproj -c Release -r win-x64 --self-contained
           -p:Version=${{ steps.ver.outputs.version }} -o publish
 
+      - name: Publish Endora Score laptop app (win-x64, self-contained)
+        run: >
+          dotnet publish src/EndoraScore.App/EndoraScore.App.csproj -c Release -r win-x64 --self-contained
+          -p:Version=${{ steps.ver.outputs.version }} -o publish-score
+
       - name: Install Velopack CLI
         run: dotnet tool install -g vpk --version 1.2.161
 
@@ -63,17 +68,36 @@ jobs:
         continue-on-error: true
         run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Download previous Endora Score release (for delta updates)
+        if: steps.ver.outputs.release != 'false'
+        continue-on-error: true
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --channel score --outputDir ReleasesScore
+
       - name: Pack installer
         run: >
           vpk pack --packId EndoraReplay --packVersion ${{ steps.ver.outputs.version }} --packDir publish
           --mainExe EndoraReplay.exe --packTitle "Endora Replay" --packAuthors "Endora"
           --icon src/EndoraReplay.App/Assets/endora.ico --splashImage src/EndoraReplay.App/Assets/endora-branding.png --outputDir Releases
 
+      # Endora Score has its own update channel ("score") so it updates from the same GitHub releases as Endora Replay
+      # without the two apps mixing up their packages.
+      - name: Pack Endora Score installer
+        run: >
+          vpk pack --packId EndoraScore --channel score --packVersion ${{ steps.ver.outputs.version }} --packDir publish-score
+          --mainExe EndoraScore.exe --packTitle "Endora Score" --packAuthors "Endora"
+          --icon src/EndoraReplay.App/Assets/endora.ico --outputDir ReleasesScore
+
       - uses: actions/upload-artifact@v4
         continue-on-error: true # the account's artifact storage can be full; the GitHub release below is what matters
         with:
           name: EndoraReplay-${{ steps.ver.outputs.version }}
           path: Releases/*
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: EndoraScore-${{ steps.ver.outputs.version }}
+          path: ReleasesScore/*
 
       - name: Publish GitHub release (enables auto-update)
         if: steps.ver.outputs.release == 'true'
@@ -86,3 +110,11 @@ jobs:
         run: >
           vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
           --merge --publish --tag ${{ github.event.release.tag_name }} --outputDir Releases
+
+      - name: Add Endora Score to the release
+        if: steps.ver.outputs.release != 'false'
+        continue-on-error: true # never let the laptop app break an Endora Replay release
+        run: >
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+          --merge --publish --channel score --outputDir ReleasesScore
+          --tag ${{ github.event_name == 'release' && github.event.release.tag_name || format('v{0}', steps.ver.outputs.version) }}

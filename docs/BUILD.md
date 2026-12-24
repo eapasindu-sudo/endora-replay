@@ -31,6 +31,7 @@ dotnet run --project src/EndoraReplay.App
 | `EndoraReplay.Hardware` | net10.0-windows | USB capture (OpenCV MSMF/DirectShow), ATEM via LibAtem or the Blackmagic SDK, JPEG decode, stinger loading |
 | `EndoraReplay.Remote` | net10.0 | Phone remote web server (Kestrel + WebSocket) and the embedded phone page |
 | `EndoraReplay.App` | net10.0-windows (WPF) | Operator UI, replay output window, settings, updates |
+| `EndoraScore.App` | net10.0-windows (WPF) | Endora Score laptop app: score web link + live NDI on the laptop HDMI output, optional ATEM score key ([ENDORA_SCORE.md](ENDORA_SCORE.md)) |
 | `EndoraReplay.Core.Tests` | net10.0 | xUnit tests |
 
 ## Optional: Blackmagic ATEM SDK backend
@@ -53,6 +54,16 @@ vpk pack --packId EndoraReplay --packVersion 1.2.0 --packDir publish --mainExe E
 
 `Releases\EndoraReplay-win-Setup.exe` is the installer. It installs per user without admin rights and adds
 Start menu and desktop shortcuts.
+
+Endora Score is packed the same way with its own id and update channel:
+
+```powershell
+dotnet publish src/EndoraScore.App -c Release -r win-x64 --self-contained -p:Version=1.2.0 -o publish-score
+vpk pack --packId EndoraScore --channel score --packVersion 1.2.0 --packDir publish-score --mainExe EndoraScore.exe `
+  --packTitle "Endora Score" --icon src/EndoraReplay.App/Assets/endora.ico --outputDir ReleasesScore
+```
+
+The CI workflow builds both installers and adds Endora Score to every release.
 
 ## Releasing an update
 
