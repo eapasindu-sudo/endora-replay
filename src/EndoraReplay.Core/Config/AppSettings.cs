@@ -136,6 +136,9 @@ public sealed class UiSettings
 
     /// <summary>Operator buttons minimised to one compact row so the input previews are larger.</summary>
     public bool ControlsMinimized { get; set; }
+
+    /// <summary>Endora's own keyboard shortcuts for replay actions. Off when replays are driven from elsewhere (a MIDI keyboard on vMix).</summary>
+    public bool KeyboardShortcuts { get; set; } = true;
 }
 
 public sealed class SourceSettings

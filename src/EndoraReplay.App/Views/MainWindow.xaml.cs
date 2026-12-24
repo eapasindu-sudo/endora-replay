@@ -153,6 +153,7 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (!_host.Settings.Ui.KeyboardShortcuts) return;
         if (TagPicker.Visibility == Visibility.Visible)
         {
             if (key == Key.Escape) TagPicker.Visibility = Visibility.Collapsed;

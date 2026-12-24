@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using EndoraReplay.App.Output;
 using EndoraReplay.App.Services;
 using EndoraReplay.Core.Config;
 using EndoraReplay.Core.Input;
@@ -237,6 +238,7 @@ public sealed class VmixWindow : Window
         IntRow(form, "vmix.port", "vMix TCP port", "8099", s => s.Vmix.Port, (s, v) => s.Vmix.Port = v);
         TextRow(form, "vmix.replay", "Replay input in vMix", "number or title; empty = the first Replay input", s => s.Vmix.ReplayInput, (s, v) => s.Vmix.ReplayInput = v);
         TextRow(form, "vmix.black", "Black input in vMix", "number or title; empty = the first Colour input", s => s.Vmix.BlackInput, (s, v) => s.Vmix.BlackInput = v);
+        VmixCheckRow(form);
 
         Section(form, "Stinger");
         ComboRow(form, "vmix.mode", "How the replay goes on air",
@@ -274,7 +276,7 @@ public sealed class VmixWindow : Window
         Section(form, "Scoreboard (ATEM key)");
         CheckRow(form, "sb.on", "Scoreboard on", s => s.Scoreboard.Enabled, (s, v) => s.Scoreboard.Enabled = v);
         TextRow(form, "sb.url", "Scoreboard link", "overlay page address", s => s.Scoreboard.Url ?? "", (s, v) => s.Scoreboard.Url = v.Length == 0 ? null : v);
-        TextRow(form, "sb.display", "Scoreboard display", @"e.g. \\.\DISPLAY3", s => s.Scoreboard.DisplayDevice ?? "", (s, v) => s.Scoreboard.DisplayDevice = v.Length == 0 ? null : v);
+        DisplayRow(form, "sb.display", "Scoreboard display", "the PC output wired to the ATEM", s => s.Scoreboard.DisplayDevice, (s, v) => s.Scoreboard.DisplayDevice = v);
         IntRow(form, "sb.in", "Scoreboard ATEM input", "", s => s.Scoreboard.AtemInput, (s, v) => s.Scoreboard.AtemInput = v);
         ComboRow(form, "sb.keyer", "Scoreboard keyer", [("DSK 2", ScoreboardKeyer.Dsk2), ("Upstream key 1", ScoreboardKeyer.UpstreamKey1)],
             s => s.Scoreboard.Keyer, (s, v) => s.Scoreboard.Keyer = v);
@@ -285,6 +287,8 @@ public sealed class VmixWindow : Window
         IntRow(form, "remote.port", "Remote port", "", s => s.Remote.Port, (s, v) => s.Remote.Port = v);
         TextRow(form, "companion", "Companion address (optional)", "e.g. http://127.0.0.1:8000 for live button text", s => s.Vmix.CompanionUrl, (s, v) => s.Vmix.CompanionUrl = v);
         CheckRow(form, "midi.on", "MIDI controller on", s => s.Midi.Enabled, (s, v) => s.Midi.Enabled = v);
+        CheckRow(form, "keys.on", "Endora keyboard shortcuts on (turn off if you drive replays from a MIDI keyboard on vMix)",
+            s => s.Ui.KeyboardShortcuts, (s, v) => s.Ui.KeyboardShortcuts = v);
 
         Section(form, "Replay engine");
         ComboRow(form, "engine", "Replays are made by",
@@ -392,6 +396,63 @@ public sealed class VmixWindow : Window
         {
             if (combo.SelectedIndex >= 0) set(s, items[combo.SelectedIndex].Value);
             return null;
+        };
+    }
+
+    /// <summary>A display picked from the PC's connected screens. A saved display that is not connected now stays listed and marked.</summary>
+    private void DisplayRow(Panel form, string id, string label, string hint, Func<AppSettings, string?> get, Action<AppSettings, string?> set)
+    {
+        var combo = new ComboBox { MinHeight = 32 };
+        var values = new List<string?>();
+        Row(form, label, hint, combo);
+        void Fill(string? current)
+        {
+            combo.Items.Clear();
+            values.Clear();
+            combo.Items.Add("(choose a display)");
+            values.Add(null);
+            var displays = DisplayInfo.List();
+            if (current is not null && displays.All(d => d.DeviceName != current))
+            {
+                combo.Items.Add($"{current.Replace(@"\\.\", "")} — NOT CONNECTED");
+                values.Add(current);
+            }
+            foreach (var d in displays)
+            {
+                combo.Items.Add(d.ToString());
+                values.Add(d.DeviceName);
+            }
+            combo.SelectedIndex = Math.Max(0, values.IndexOf(current));
+        }
+        combo.DropDownOpened += (_, _) =>
+        {
+            var keep = combo.SelectedIndex >= 0 ? values[combo.SelectedIndex] : null;
+            Fill(keep);
+        };
+        _load[id] = s => Fill(get(s));
+        _apply[id] = s =>
+        {
+            set(s, combo.SelectedIndex >= 0 ? values[combo.SelectedIndex] : null);
+            return null;
+        };
+    }
+
+    /// <summary>Checks the project open in vMix against these settings. Needs only vMix, not the ATEM.</summary>
+    private void VmixCheckRow(Panel form)
+    {
+        var result = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 6, 0, 0) };
+        var btn = new Button { Content = "Check the vMix project", Style = (Style)FindResource("BtnBase"), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(12, 5, 12, 5) };
+        var panel = new StackPanel();
+        panel.Children.Add(btn);
+        panel.Children.Add(result);
+        Row(form, "", "works without the ATEM", panel);
+        btn.Click += (_, _) =>
+        {
+            var edit = _host.CloneSettings();
+            foreach (var key in new[] { "vmix.replay", "vmix.black" }) _apply[key](edit);
+            var (text, ok) = VmixProjectCheck.Describe(_host.Vmix.Snapshot, edit.Vmix, _host.Vmix.Address, _host.Atem.Snapshot.Connected);
+            result.Text = text;
+            result.Foreground = ok ? Res("Green") : Res("Amber");
         };
     }
 
@@ -563,6 +624,7 @@ public sealed class VmixWindow : Window
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (Keyboard.FocusedElement is TextBox or ComboBox) return;
+        if (!_host.Settings.Ui.KeyboardShortcuts) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (_keys.ActionFor(key, Keyboard.Modifiers) is not { } action) return;
         e.Handled = true;
