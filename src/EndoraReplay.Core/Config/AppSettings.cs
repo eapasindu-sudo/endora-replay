@@ -341,6 +341,9 @@ public sealed class UpdateSettings
 {
     public bool CheckAutomatically { get; set; } = true;
 
+    /// <summary>A downloaded update installs by itself when Endora is closed, so the next start is the new version. Never while open.</summary>
+    public bool InstallOnClose { get; set; } = true;
+
     /// <summary>GitHub repository releases are downloaded from, e.g. https://github.com/owner/endora-replay.</summary>
     public string RepositoryUrl { get; set; } = "https://github.com/eapasindu-sudo/endora-replay";
 

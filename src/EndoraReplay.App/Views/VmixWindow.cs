@@ -41,6 +41,7 @@ public sealed class VmixWindow : Window
     private readonly Image _qr = new() { Width = 132, Height = 132, Margin = new Thickness(0, 0, 14, 0) };
     private readonly TextBlock _phoneText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _updateBtn = new() { Visibility = Visibility.Collapsed, Margin = new Thickness(12, 0, 0, 0) };
+    private readonly Button _checkBtn = new() { Content = "Check for updates", Margin = new Thickness(12, 0, 0, 0), Padding = new Thickness(12, 5, 12, 5) };
 
     private readonly Dictionary<string, Func<AppSettings, string?>> _apply = [];
     private readonly Dictionary<string, Action<AppSettings>> _load = [];
@@ -85,6 +86,7 @@ public sealed class VmixWindow : Window
         foreach (var e in host.Diagnostics.Recent(200).Reverse()) AddLog(e);
         host.Diagnostics.EventLogged += e => Dispatcher.BeginInvoke(() => AddLog(e));
         host.Updates.Changed += () => Dispatcher.BeginInvoke(RefreshUpdate);
+        RefreshUpdate();
         _ = host.Updates.RunBackgroundAsync(_cts.Token);
         _timer.Tick += (_, _) => Refresh();
         _timer.Start();
@@ -116,8 +118,24 @@ public sealed class VmixWindow : Window
         DockPanel.SetDock(chips, Dock.Right);
         chips.Children.Add(Pill(_vmixChip));
         chips.Children.Add(Pill(_atemChip));
-        _updateBtn.Click += (_, _) => _host.Updates.ApplyAndRestart();
+        _updateBtn.Click += (_, _) =>
+        {
+            if (_host.Bridge.Status.State != BridgeState.Idle)
+            {
+                MessageBox.Show(this, "A replay is on air. Install the update after it finishes.", "Endora Replay");
+                return;
+            }
+            _host.Updates.ApplyAndRestart();
+        };
         chips.Children.Add(_updateBtn);
+        _checkBtn.Click += async (_, _) =>
+        {
+            _checkBtn.IsEnabled = false;
+            await _host.Updates.CheckAndDownloadAsync();
+            _checkBtn.IsEnabled = true;
+            RefreshUpdate();
+        };
+        chips.Children.Add(_checkBtn);
         row.Children.Add(chips);
         return row;
     }
@@ -287,6 +305,7 @@ public sealed class VmixWindow : Window
         IntRow(form, "remote.port", "Remote port", "", s => s.Remote.Port, (s, v) => s.Remote.Port = v);
         TextRow(form, "companion", "Companion address (optional)", "e.g. http://127.0.0.1:8000 for live button text", s => s.Vmix.CompanionUrl, (s, v) => s.Vmix.CompanionUrl = v);
         CheckRow(form, "midi.on", "MIDI controller on", s => s.Midi.Enabled, (s, v) => s.Midi.Enabled = v);
+        CheckRow(form, "upd.close", "Install downloaded updates when Endora closes", s => s.Updates.InstallOnClose, (s, v) => s.Updates.InstallOnClose = v);
         CheckRow(form, "keys.on", "Endora keyboard shortcuts on (turn off if you drive replays from a MIDI keyboard on vMix)",
             s => s.Ui.KeyboardShortcuts, (s, v) => s.Ui.KeyboardShortcuts = v);
 
@@ -594,6 +613,17 @@ public sealed class VmixWindow : Window
     {
         _updateBtn.Visibility = _host.Updates.Status == UpdateStatus.ReadyToInstall ? Visibility.Visible : Visibility.Collapsed;
         _updateBtn.Content = $"Update {_host.Updates.AvailableVersion} ready";
+        var u = _host.Updates;
+        _checkBtn.Visibility = u.Status == UpdateStatus.ReadyToInstall ? Visibility.Collapsed : Visibility.Visible;
+        _checkBtn.Content = u.Status switch
+        {
+            UpdateStatus.Checking => "Checking…",
+            UpdateStatus.Downloading => $"Downloading {u.Progress}%",
+            UpdateStatus.Failed => "Update check failed · retry",
+            UpdateStatus.NotInstalled => "Updates: not an installed copy",
+            _ => $"v{UpdateService.CurrentVersionText} · Check for updates",
+        };
+        _checkBtn.ToolTip = u.Status == UpdateStatus.Failed ? u.Error : "Updates download by themselves and install when Endora closes.";
     }
 
     private void SetChip(TextBlock chip, string name, bool ok, string detail)
