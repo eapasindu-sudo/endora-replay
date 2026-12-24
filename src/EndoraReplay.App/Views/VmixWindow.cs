@@ -351,9 +351,10 @@ public sealed class VmixWindow : Window
 
     private void CheckRow(Panel form, string id, string label, Func<AppSettings, bool> get, Action<AppSettings, bool> set)
     {
-        var box = new CheckBox { Content = label, Foreground = Res("Text"), Margin = new Thickness(0, 6, 0, 6) };
+        // The Switch style draws only the track, so the label goes in the left column like every other row.
+        var box = new CheckBox { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) };
         if (TryFindResource("Switch") is Style sw) box.Style = sw;
-        form.Children.Add(box);
+        Row(form, label, "", box);
         _load[id] = s => box.IsChecked = get(s);
         _apply[id] = s =>
         {
