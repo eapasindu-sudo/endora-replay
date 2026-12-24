@@ -37,6 +37,9 @@ public sealed class ScoreOutputWindow
     private string? _url;
     private bool _webReady;
     private bool _loaded;
+    private bool _replay;
+    private FrameworkElement? _badge;
+    private string? _badgeText;
 
     // Latest NDI frame handed over by the receive thread, drawn by the UI thread. Older frames are dropped, never queued.
     private readonly object _frameLock = new();
@@ -93,10 +96,15 @@ public sealed class ScoreOutputWindow
     public void Apply(ScoreLinkSettings settings)
     {
         _s = settings;
-        var showScore = settings.Mode != ScoreOutputMode.NdiOnly;
         var showVideo = settings.Mode != ScoreOutputMode.ScoreOnBlack;
-        _web.Visibility = showScore ? Visibility.Visible : Visibility.Hidden;
         _video.Visibility = showVideo ? Visibility.Visible : Visibility.Hidden;
+        _video.Stretch = settings.VideoFit switch
+        {
+            ScoreVideoFit.Fit => Stretch.Uniform,
+            ScoreVideoFit.Stretch => Stretch.Fill,
+            _ => Stretch.UniformToFill,
+        };
+        ApplyReplayLook();
         if (_webReady) _web.ZoomFactor = Math.Clamp(settings.ZoomPercent, 25, 400) / 100.0;
         var url = settings.ScoreUrl?.Trim();
         if (url != _url)
@@ -105,6 +113,42 @@ public sealed class ScoreOutputWindow
             Navigate();
         }
         Place();
+    }
+
+    /// <summary>True while the output is in replay look: score hidden and the REPLAY badge turning (per settings).</summary>
+    public bool ReplayLook => _replay;
+
+    /// <summary>Puts the output in or out of replay look. Call on the UI thread.</summary>
+    public void SetReplay(bool onAir)
+    {
+        if (_replay == onAir) return;
+        _replay = onAir;
+        _diag.Info(LogCategory.Output, onAir ? "Replay on air." : "Replay over.");
+        ApplyReplayLook();
+        StatusChanged?.Invoke();
+    }
+
+    private void ApplyReplayLook()
+    {
+        // With the score-site look the site's overlay hides itself and shows its own roundel; the app must not add a second one.
+        var appLook = _replay && _s.Replay.Look == ScoreReplayLook.App;
+        var showScore = _s.Mode != ScoreOutputMode.NdiOnly && !(appLook && _s.Replay.HideScore);
+        _web.Visibility = showScore ? Visibility.Visible : Visibility.Hidden;
+        var text = string.IsNullOrWhiteSpace(_s.Replay.BadgeText) ? "REPLAY" : _s.Replay.BadgeText.Trim();
+        if (_badge is null || text != _badgeText)
+        {
+            if (_badge is not null) Root.Children.Remove(_badge);
+            // Sized for a 1080-line output; the Viewbox keeps it in the same place on any HDMI resolution.
+            _badge = ReplayBadgeVisual.Create(text, 1080);
+            _badgeText = text;
+            Root.Children.Add(new Viewbox
+            {
+                Stretch = Stretch.Uniform,
+                Child = new Grid { Width = 1920, Height = 1080, Children = { _badge } },
+            });
+            _badge = (FrameworkElement)((Grid)((Viewbox)Root.Children[^1]).Child).Children[0];
+        }
+        _badge.Visibility = appLook && _s.Replay.ShowBadge ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task InitWebAsync()

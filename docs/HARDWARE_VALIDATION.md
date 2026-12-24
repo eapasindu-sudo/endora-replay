@@ -119,6 +119,9 @@ With **Endora stinger video**:
 - [ ] NDI + score (F2): the score sits over the NDI picture with a clean transparent background (WebView2 composition control).
 - [ ] With the key on air, press F2: the key goes off before the NDI picture appears (no flash of the playout picture keyed over Program). F1 brings the key back.
 - [ ] Unplug the ATEM network cable, press F2: the app refuses and keeps the score on black.
+- [ ] Replay (score site): enter the replay key, cut the ATEM to the replay input: the overlay fades out and its REPLAY roundel shows within about a second; cut back: the score returns. Same with F4.
+- [ ] Replay (this app): the score page hides and the app's REPLAY badge turns at the bottom right; only one badge is ever visible.
+- [ ] NDI only with a non-16:9 NDI source: Fill covers the whole output with no black bars.
 - [ ] Installer runs without admin; publishing a newer version updates the laptop app without touching Endora Replay.
 
 ## Sign-off

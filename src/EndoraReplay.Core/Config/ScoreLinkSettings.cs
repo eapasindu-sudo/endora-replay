@@ -16,6 +16,19 @@ public enum ScoreOutputMode
     NdiOnly,
 }
 
+/// <summary>How the NDI picture is sized on the HDMI output when its shape differs from the screen.</summary>
+public enum ScoreVideoFit
+{
+    /// <summary>Fills the whole screen; a picture of another shape is cropped at the edges. No black bars.</summary>
+    Fill,
+
+    /// <summary>Whole picture visible, black bars where the shape differs.</summary>
+    Fit,
+
+    /// <summary>Fills the whole screen by stretching.</summary>
+    Stretch,
+}
+
 /// <summary>Settings of the Endora Score laptop app (score web link + live NDI feed on one HDMI output into the ATEM).</summary>
 public sealed class ScoreLinkSettings
 {
@@ -36,7 +49,12 @@ public sealed class ScoreLinkSettings
     /// <summary>Connect to the NDI source as soon as the app starts.</summary>
     public bool NdiAutoConnect { get; set; } = true;
 
+    /// <summary>NDI picture sizing. Fill = full screen with no black bars.</summary>
+    public ScoreVideoFit VideoFit { get; set; } = ScoreVideoFit.Fill;
+
     public ScoreAtemSettings Atem { get; set; } = new();
+
+    public ScoreReplaySettings Replay { get; set; } = new();
 
     public UpdateSettings Updates { get; set; } = new();
 
@@ -86,6 +104,7 @@ public sealed class ScoreLinkSettings
         {
             if (string.IsNullOrWhiteSpace(Atem.Address)) problems.Add("Enter the ATEM IP address.");
             if (Atem.LaptopInput is < 1 or > 40) problems.Add("The ATEM input of the laptop must be 1–40.");
+            if (Replay.FollowAtem && Replay.AtemInput is < 1 or > 40) problems.Add("The ATEM replay input must be 1–40.");
         }
         return problems;
     }
@@ -109,6 +128,52 @@ public sealed class ScoreAtemSettings
 
     /// <summary>Put the score key on air when "Score only" is chosen, and take it off for the NDI modes.</summary>
     public bool AutoKey { get; set; } = true;
+}
+
+/// <summary>Who draws the replay look (score hidden + REPLAY badge).</summary>
+public enum ScoreReplayLook
+{
+    /// <summary>The score website: the app tells it the replay is on air and its overlay hides the graphics and shows its own REPLAY roundel.</summary>
+    ScoreSite,
+
+    /// <summary>This app: it hides the score page and draws its own REPLAY badge. For score links that are not the Endora score site.</summary>
+    App,
+}
+
+/// <summary>What the laptop output does while a replay is on air.</summary>
+public sealed class ScoreReplaySettings
+{
+    /// <summary>ScoreSite by default, so there is only ever one REPLAY badge on air.</summary>
+    public ScoreReplayLook Look { get; set; } = ScoreReplayLook.ScoreSite;
+
+    /// <summary>Per-account replay key from the scorer panel ("Web version: vMix script"). Stored only in the laptop's settings file.</summary>
+    public string? SiteKey { get; set; }
+
+    /// <summary>Treat the replay as on air whenever the ATEM Program is <see cref="AtemInput"/> (needs ATEM control on).</summary>
+    public bool FollowAtem { get; set; } = true;
+
+    /// <summary>ATEM input of the replay (Endora Replay's output, default HDMI 8). May be the laptop's own input
+    /// when the playout NDI feed shown by the laptop is the replay.</summary>
+    public int AtemInput { get; set; } = 8;
+
+    /// <summary>Hide the score page during the replay (only with <see cref="ScoreReplayLook.App"/>).</summary>
+    public bool HideScore { get; set; } = true;
+
+    /// <summary>Show the turning REPLAY badge at the bottom right during the replay (only with <see cref="ScoreReplayLook.App"/>).</summary>
+    public bool ShowBadge { get; set; } = true;
+
+    public string BadgeText { get; set; } = "REPLAY";
+}
+
+/// <summary>Decides when the laptop output is in replay look (score hidden, REPLAY badge).</summary>
+public static class ScoreReplayPolicy
+{
+    /// <summary>
+    /// True while a replay is on air: the operator pressed REPLAY, or ATEM control is on, the ATEM is connected and its
+    /// Program is the replay input. A disconnected ATEM never counts as a replay, so the score cannot vanish by itself.
+    /// </summary>
+    public static bool ReplayOnAir(ScoreLinkSettings s, bool atemConnected, int? programInput, bool manualReplay) =>
+        manualReplay || (s.Atem.Enabled && s.Replay.FollowAtem && atemConnected && programInput is { } p && p == s.Replay.AtemInput);
 }
 
 /// <summary>Decides whether the ATEM luma key of the laptop input may be on air.</summary>

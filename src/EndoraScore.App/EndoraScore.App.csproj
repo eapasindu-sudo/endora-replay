@@ -21,6 +21,7 @@
     <!-- Shared with Endora Replay so both apps look and behave the same. -->
     <Page Include="..\EndoraReplay.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
     <Compile Include="..\EndoraReplay.App\Output\DisplayInfo.cs" Link="Shared\DisplayInfo.cs" />
+    <Compile Include="..\EndoraReplay.App\Output\ReplayBadgeVisual.cs" Link="Shared\ReplayBadgeVisual.cs" />
     <Compile Include="..\EndoraReplay.App\Services\UpdateService.cs" Link="Shared\UpdateService.cs" />
     <Compile Include="..\EndoraReplay.App\Services\NdiRuntimeInstaller.cs" Link="Shared\NdiRuntimeInstaller.cs" />
     <Resource Include="..\EndoraReplay.App\Assets\endora.ico" Link="Assets\endora.ico" />

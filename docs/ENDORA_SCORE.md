@@ -16,7 +16,27 @@ Nothing is recorded. The NDI feed is shown live.
 | F2 | **NDI + score** | Playout NDI picture with the score page on top | Taking the laptop input to Program with the score burnt in |
 | F3 | **NDI only** | Playout NDI picture | Taking the playout picture to Program without the score |
 
-Other keys: **F5** reloads the score page, **F8** puts the ATEM score key on or off air.
+Other keys: **F4** replay on/off by hand, **F5** reloads the score page, **F8** puts the ATEM score key on or off air.
+
+**NDI picture size** (HDMI output section): *Fill the screen* (default) fills the whole output with no black bars,
+cropping the edges if the NDI picture has another shape; *Fit* shows the whole picture with bars; *Stretch* stretches it.
+
+## Replay: score hides, REPLAY badge at the bottom right
+
+A replay counts as on air when the ATEM Program is the **ATEM replay input** (default 8; needs ATEM control on), or
+while **REPLAY (F4)** is pressed. Who draws the replay look is chosen under **Replay**:
+
+- **Score site does it** (default). For the Endora score site overlay link (`…/overlay/<username>`). The app calls the
+  site's replay endpoint, the same one the vMix script uses (`/api/replay/<username>?key=…&on=1|0`), and repeats it every
+  5 s while the replay is on air. The site's overlay then fades its graphics out and shows its own REPLAY roundel, and
+  brings them back on `on=0` (or by itself if calls stop for 20 s). Enter the **replay key** from the scorer panel
+  ("Web version: vMix script"); it is stored only in the laptop's settings file. Nothing on the site is changed.
+- **This app does it**. For any other score link: the app hides the score page and draws its own turning REPLAY badge
+  (the same one as Endora Replay's output).
+
+Only one of the two is ever used, so there is never a second badge. If the vMix script is also running, both send the
+replay state to the site; use one trigger per show (the vMix script for vMix replays, this app for Endora Replay on the
+ATEM).
 
 The big screen on the left of the app is a live mirror of the HDMI output, score page included.
 
@@ -62,6 +82,7 @@ Settings: `%LocalAppData%\EndoraScore\settings.json`. Logs: `%LocalAppData%\Endo
 | NDI live receive (uncompressed BGRA, no JPEG step) | **Built, untested with a real NDI source** |
 | HDMI output window and placement | **Built, untested on the target laptop** |
 | ATEM key control (LibAtem network protocol) | **Built, untested on the real switcher from this app** |
+| Replay look: score-site call, app badge, ATEM Program follow | **Tested** (unit tests for the rules and the call); **untested against the live site** |
 | Audio from NDI | **Not included**: the HDMI output carries no NDI audio |
 
 See the hardware checks at the end of [HARDWARE_VALIDATION.md](HARDWARE_VALIDATION.md#endora-score-laptop).

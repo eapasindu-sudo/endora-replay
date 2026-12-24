@@ -33,6 +33,9 @@ public sealed class AtemScoreKey(DiagnosticsService diagnostics) : IAsyncDisposa
         : _atem.IsConnected ? $"{_atem.Snapshot.ModelName} · Program {_atem.Snapshot.InputName(_atem.Snapshot.ProgramInput ?? 0)}"
         : $"Connecting to {_s.Address}…";
 
+    /// <summary>Current Program input, or null when not connected.</summary>
+    public int? ProgramInput => Connected ? _atem.Snapshot.ProgramInput : null;
+
     public string KeyerName => _s.Keyer == ScoreboardKeyer.UpstreamKey1 ? "Upstream key 1" : "DSK 2";
 
     /// <summary>Connects, reconnects or disconnects to match the settings.</summary>

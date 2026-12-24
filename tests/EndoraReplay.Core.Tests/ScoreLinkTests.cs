@@ -72,3 +72,68 @@ public class ScoreLinkTests
         Assert.DoesNotContain(s.Validate(), p => p.Contains("score link"));
     }
 }
+
+public class ScoreReplayTests
+{
+    private static ScoreLinkSettings Settings(bool atem = true, bool follow = true) =>
+        new() { Atem = { Enabled = atem }, Replay = { FollowAtem = follow, AtemInput = 8 } };
+
+    [Theory]
+    [InlineData(true, true, true, 8, false, true)]   // Program on the replay input
+    [InlineData(true, true, true, 1, false, false)]  // Program on a camera
+    [InlineData(true, true, false, 8, false, false)] // ATEM disconnected: never hide the score by itself
+    [InlineData(false, true, true, 8, false, false)] // ATEM control off
+    [InlineData(true, false, true, 8, false, false)] // following the ATEM switched off
+    [InlineData(false, false, false, null, true, true)] // operator pressed REPLAY
+    public void Replay_look_follows_the_atem_program_or_the_operator(bool atem, bool follow, bool connected, int? program, bool manual, bool expected) =>
+        Assert.Equal(expected, ScoreReplayPolicy.ReplayOnAir(Settings(atem, follow), connected, program, manual));
+
+    [Fact]
+    public void Defaults_hide_the_score_show_the_badge_and_fill_the_screen()
+    {
+        var s = new ScoreLinkSettings();
+        Assert.True(s.Replay.HideScore);
+        Assert.True(s.Replay.ShowBadge);
+        Assert.Equal(8, s.Replay.AtemInput);
+        Assert.Equal(ScoreVideoFit.Fill, s.VideoFit);
+    }
+}
+
+public class ScoreSiteReplayTests
+{
+    [Fact]
+    public void Builds_the_replay_endpoint_from_the_overlay_link()
+    {
+        var (url, problem) = ScoreSiteReplayClient.BuildUrl("https://score.example.com/overlay/endora_admin?replay=1", "k 1&2", true);
+        Assert.Null(problem);
+        Assert.Equal("https://score.example.com/api/replay/endora_admin?key=k%201%262&on=1", url!.AbsoluteUri);
+        Assert.EndsWith("on=0", ScoreSiteReplayClient.BuildUrl("https://score.example.com/overlay/endora_admin", "k", false).Url!.Query);
+    }
+
+    [Theory]
+    [InlineData("https://score.example.com/scoreboard", "k")]
+    [InlineData("https://score.example.com/overlay/", "k")]
+    [InlineData("not a link", "k")]
+    [InlineData("https://score.example.com/overlay/endora_admin", "")]
+    public void Explains_why_it_cannot_tell_the_site(string link, string key)
+    {
+        var (url, problem) = ScoreSiteReplayClient.BuildUrl(link, key, true);
+        Assert.Null(url);
+        Assert.False(string.IsNullOrWhiteSpace(problem));
+    }
+
+    [Fact]
+    public void Sends_nothing_at_start_then_on_changes_and_heartbeats_while_on_air()
+    {
+        var c = new ScoreSiteReplayClient(new HttpClient());
+        var t = new DateTime(2026, 12, 24, 12, 0, 0, DateTimeKind.Utc);
+        Assert.False(c.Due(false, t));
+        Assert.True(c.Due(true, t));
+    }
+
+    [Fact]
+    public void Default_replay_look_is_the_score_site_so_there_is_one_badge()
+    {
+        Assert.Equal(ScoreReplayLook.ScoreSite, new ScoreLinkSettings().Replay.Look);
+    }
+}

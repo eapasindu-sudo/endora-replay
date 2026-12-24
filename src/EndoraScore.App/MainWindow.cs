@@ -28,8 +28,11 @@ public sealed class MainWindow : Window
     private readonly UpdateService _updates;
     private readonly CancellationTokenSource _cts = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly ScoreSiteReplayClient _site = new(new System.Net.Http.HttpClient());
     private bool _loading;
     private bool _switching;
+    private bool _manualReplay;
+    private bool _replayOnAir;
 
     // Header chips
     private readonly (Ellipse Dot, TextBlock Text) _outChip = ChipParts(), _scoreChip = ChipParts(), _ndiChip = ChipParts(), _atemChip = ChipParts();
@@ -41,6 +44,7 @@ public sealed class MainWindow : Window
     private readonly TextBlock _monitorLabel = new() { FontSize = 12, FontWeight = FontWeights.Bold };
     private readonly Dictionary<ScoreOutputMode, ToggleButton> _modeButtons = [];
     private readonly ToggleButton _keyBtn = new() { MinHeight = 64 };
+    private readonly ToggleButton _replayBtn = new() { MinHeight = 64 };
     private readonly Border _alert = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
     private readonly TextBlock _alertText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.White };
     private readonly TextBlock _lastLog = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -64,6 +68,13 @@ public sealed class MainWindow : Window
     private readonly CheckBox _autoKey = new();
     private readonly TextBlock _atemStatus = Status();
     private readonly StackPanel _atemFields = new();
+    private readonly ComboBox _fit = new() { MinHeight = 34 };
+    private readonly ComboBox _look = new() { MinHeight = 34 };
+    private readonly PasswordBox _siteKey = new() { MinHeight = 34 };
+    private readonly CheckBox _followAtem = new();
+    private readonly TextBox _replayInput = new() { MinHeight = 34, Width = 70, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBlock _replayStatus = Status();
+    private readonly StackPanel _siteFields = new();
 
     public MainWindow(ScoreLinkSettings settings, DiagnosticsService diagnostics)
     {
@@ -134,12 +145,38 @@ public sealed class MainWindow : Window
         await _atem.ApplyAsync(_s.Atem);
         _ = _updates.RunBackgroundAsync(_cts.Token);
         _ = FindNdiSourcesAsync();
+        _ = SiteSyncLoopAsync(_cts.Token);
         Refresh();
+    }
+
+    /// <summary>Keeps the score site told whether a replay is on air (score-site look only).</summary>
+    private async Task SiteSyncLoopAsync(CancellationToken ct)
+    {
+        var lastStatus = "";
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                if (_s.Replay.Look == ScoreReplayLook.ScoreSite)
+                {
+                    await _site.SyncAsync(_s.ScoreUrl, _s.Replay.SiteKey, _replayOnAir, ct);
+                    if (_site.Status != lastStatus)
+                    {
+                        lastStatus = _site.Status;
+                        _diag.Log(_site.LastCallOk ? LogSeverity.Info : LogSeverity.Warning, LogCategory.Output, "Replay: " + _site.Status);
+                    }
+                }
+                await Task.Delay(500, ct);
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     private async Task ShutdownAsync()
     {
         _timer.Stop();
+        if (_replayOnAir && _s.Replay.Look == ScoreReplayLook.ScoreSite)
+            await _site.SyncAsync(_s.ScoreUrl, _s.Replay.SiteKey, false, CancellationToken.None);
         await _cts.CancelAsync();
         _ndi.Dispose();
         _output.Close();
@@ -191,14 +228,19 @@ public sealed class MainWindow : Window
         var col = new DockPanel();
 
         var modes = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        for (var i = 0; i < 4; i++) modes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i == 3 ? 0.9 : 1, GridUnitType.Star) });
+        for (var i = 0; i < 5; i++) modes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(i >= 3 ? 0.9 : 1, GridUnitType.Star) });
         AddMode(modes, 0, ScoreOutputMode.ScoreOnBlack, "SCORE ONLY", "on black · for the ATEM key", "F1");
         AddMode(modes, 1, ScoreOutputMode.NdiWithScore, "NDI + SCORE", "playout picture, score on top", "F2");
         AddMode(modes, 2, ScoreOutputMode.NdiOnly, "NDI ONLY", "playout picture, no score", "F3");
+        _replayBtn.Style = (Style)FindResource("ToggleBtn");
+        _replayBtn.Margin = new Thickness(10, 0, 0, 0);
+        _replayBtn.Click += (_, _) => ToggleManualReplay();
+        Grid.SetColumn(_replayBtn, 3);
+        modes.Children.Add(_replayBtn);
         _keyBtn.Style = (Style)FindResource("ToggleBtn");
         _keyBtn.Margin = new Thickness(10, 0, 0, 0);
         _keyBtn.Click += async (_, _) => await ToggleKeyAsync();
-        Grid.SetColumn(_keyBtn, 3);
+        Grid.SetColumn(_keyBtn, 4);
         modes.Children.Add(_keyBtn);
         DockPanel.SetDock(modes, Dock.Bottom);
 
@@ -301,6 +343,17 @@ public sealed class MainWindow : Window
             _output.Apply(_s);
             Save();
         };
+        _fit.Items.Add(new ComboBoxItem { Content = "Fill the screen (no black bars)", Tag = ScoreVideoFit.Fill });
+        _fit.Items.Add(new ComboBoxItem { Content = "Fit the whole picture (black bars)", Tag = ScoreVideoFit.Fit });
+        _fit.Items.Add(new ComboBoxItem { Content = "Stretch to the screen", Tag = ScoreVideoFit.Stretch });
+        _fit.SelectionChanged += (_, _) =>
+        {
+            if (_loading || _fit.SelectedItem is not ComboBoxItem { Tag: ScoreVideoFit f }) return;
+            _s.VideoFit = f;
+            _output.Apply(_s);
+            Save();
+        };
+        form.Children.Add(Field("NDI picture size", _fit));
         form.Children.Add(_displayStatus);
 
         form.Children.Add(Section("ATEM (OPTIONAL)", "Lets this app put the score key on and off air. It never changes Program or Preview."));
@@ -319,6 +372,20 @@ public sealed class MainWindow : Window
         form.Children.Add(_atemFields);
         form.Children.Add(_atemStatus);
 
+        form.Children.Add(Section("REPLAY", "While a replay is on air the score hides and a turning REPLAY badge shows at the bottom right. F4 = replay on/off by hand."));
+        _look.Items.Add(new ComboBoxItem { Content = "Score site does it (overlay link + replay key)", Tag = ScoreReplayLook.ScoreSite });
+        _look.Items.Add(new ComboBoxItem { Content = "This app does it (any score link)", Tag = ScoreReplayLook.App });
+        form.Children.Add(Field("Who hides the score and shows REPLAY", _look));
+        _siteFields.Children.Add(Field("Replay key (scorer panel → Web version: vMix script)", _siteKey));
+        form.Children.Add(_siteFields);
+        form.Children.Add(SwitchRow(_followAtem, "Replay is on air when the ATEM Program is the replay input"));
+        form.Children.Add(Field("ATEM replay input", _replayInput));
+        _look.SelectionChanged += (_, _) => ApplyReplaySettings();
+        _siteKey.LostFocus += (_, _) => ApplyReplaySettings();
+        _followAtem.Click += (_, _) => ApplyReplaySettings();
+        _replayInput.LostFocus += (_, _) => ApplyReplaySettings();
+        form.Children.Add(_replayStatus);
+
         return new Border
         {
             Style = (Style)FindResource("Card"), Padding = new Thickness(16, 4, 16, 16),
@@ -331,7 +398,7 @@ public sealed class MainWindow : Window
         var row = new DockPanel();
         var hint = new TextBlock
         {
-            Text = $"F1 Score only · F2 NDI + score · F3 NDI only · F5 reload score · F8 score key      v{UpdateService.CurrentVersionText}",
+            Text = $"F1 Score only · F2 NDI + score · F3 NDI only · F4 replay · F5 reload score · F8 score key      v{UpdateService.CurrentVersionText}",
             Foreground = Res("Mute"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
         };
         DockPanel.SetDock(hint, Dock.Right);
@@ -355,6 +422,11 @@ public sealed class MainWindow : Window
         _atemInput.Text = _s.Atem.LaptopInput.ToString();
         _keyer.SelectedIndex = _s.Atem.Keyer == ScoreboardKeyer.UpstreamKey1 ? 1 : 0;
         _autoKey.IsChecked = _s.Atem.AutoKey;
+        _fit.SelectedIndex = (int)_s.VideoFit;
+        _look.SelectedIndex = _s.Replay.Look == ScoreReplayLook.App ? 1 : 0;
+        _siteKey.Password = _s.Replay.SiteKey ?? "";
+        _followAtem.IsChecked = _s.Replay.FollowAtem;
+        _replayInput.Text = _s.Replay.AtemInput.ToString();
         FillDisplays();
         _loading = false;
     }
@@ -460,6 +532,39 @@ public sealed class MainWindow : Window
         Refresh();
     }
 
+    private void ApplyReplaySettings()
+    {
+        if (_loading) return;
+        var oldLook = _s.Replay.Look;
+        if (_look.SelectedItem is ComboBoxItem { Tag: ScoreReplayLook l }) _s.Replay.Look = l;
+        var key = _siteKey.Password.Trim();
+        _s.Replay.SiteKey = key.Length == 0 ? null : key;
+        _s.Replay.FollowAtem = _followAtem.IsChecked == true;
+        if (int.TryParse(_replayInput.Text.Trim(), out var input) && input is >= 1 and <= 40) _s.Replay.AtemInput = input;
+        else _replayInput.Text = _s.Replay.AtemInput.ToString();
+        // Changing who draws the replay look while a replay is on air: end it at the old place so nothing stays hidden.
+        if (oldLook == ScoreReplayLook.ScoreSite && _s.Replay.Look != oldLook && _replayOnAir)
+            _ = _site.SyncAsync(_s.ScoreUrl, _s.Replay.SiteKey, false, CancellationToken.None);
+        _output.Apply(_s);
+        Save();
+        Refresh();
+    }
+
+    private void ToggleManualReplay()
+    {
+        _manualReplay = !_manualReplay;
+        _diag.Info(LogCategory.Output, _manualReplay ? "REPLAY pressed (by hand)." : "REPLAY released (by hand).");
+        Refresh();
+    }
+
+    /// <summary>Works out whether a replay is on air and applies it to the output (app look) or the score site.</summary>
+    private void UpdateReplay()
+    {
+        var on = ScoreReplayPolicy.ReplayOnAir(_s, _atem.Connected, _atem.ProgramInput, _manualReplay);
+        _replayOnAir = on;
+        _output.SetReplay(on);
+    }
+
     // ------------------------------------------------------------------ actions
 
     private async Task SetModeAsync(ScoreOutputMode mode)
@@ -528,6 +633,7 @@ public sealed class MainWindow : Window
             case Key.F1: _ = SetModeAsync(ScoreOutputMode.ScoreOnBlack); break;
             case Key.F2: _ = SetModeAsync(ScoreOutputMode.NdiWithScore); break;
             case Key.F3: _ = SetModeAsync(ScoreOutputMode.NdiOnly); break;
+            case Key.F4: ToggleManualReplay(); break;
             case Key.F5: _output.Reload(); break;
             case Key.F8: _ = ToggleKeyAsync(); break;
             default: return;
@@ -553,7 +659,31 @@ public sealed class MainWindow : Window
 
     private void Refresh()
     {
+        UpdateReplay();
         foreach (var (mode, b) in _modeButtons) b.IsChecked = _s.Mode == mode;
+
+        // Replay
+        var siteLook = _s.Replay.Look == ScoreReplayLook.ScoreSite;
+        _siteFields.Visibility = siteLook ? Visibility.Visible : Visibility.Collapsed;
+        _replayBtn.IsChecked = _replayOnAir;
+        _replayBtn.Background = _replayOnAir ? Res("Red") : Res("Panel2");
+        _replayBtn.Content = ButtonContent(_replayOnAir ? "REPLAY ON" : "REPLAY", _manualReplay ? "pressed by hand" : _replayOnAir ? $"ATEM Program = input {_s.Replay.AtemInput}" : "score hides, badge shows", "F4");
+        string replayText;
+        var replayWarn = false;
+        if (siteLook)
+        {
+            var (_, problem) = ScoreSiteReplayClient.BuildUrl(_s.ScoreUrl, _s.Replay.SiteKey, true);
+            replayWarn = problem is not null || !_site.LastCallOk;
+            replayText = problem ?? (_site.Status == "Idle" ? "Ready: the score site's overlay hides itself and shows its REPLAY roundel." : _site.Status);
+        }
+        else replayText = _replayOnAir ? "Replay on air: score hidden, REPLAY badge showing." : "Ready: this app hides the score and shows its REPLAY badge.";
+        if (_s.Replay.FollowAtem && !_s.Atem.Enabled)
+        {
+            replayText += "\nFollowing the ATEM needs \"Control the ATEM score key\" on (above); until then use F4.";
+            replayWarn = true;
+        }
+        _replayStatus.Text = replayText;
+        _replayStatus.Foreground = replayWarn ? Res("Amber") : Res("Dim");
 
         // HDMI output
         SetChip(_outChip, _output.OutputReady ? "Green" : "Red", _output.Display is { } d && _output.OutputReady ? d.DeviceName.Replace(@"\\.\", "") : "not set");
@@ -598,7 +728,7 @@ public sealed class MainWindow : Window
         _keyBtn.Background = keyOn ? Res("Red") : Res("Panel2");
 
         // Header badge: what the ATEM gets.
-        _onAirText.Text = ModeName(_s.Mode).ToUpperInvariant() + (keyOn ? " · KEYED" : "");
+        _onAirText.Text = ModeName(_s.Mode).ToUpperInvariant() + (keyOn ? " · KEYED" : "") + (_replayOnAir ? " · REPLAY" : "");
         _onAir.Background = keyOn ? Res("Red") : _s.Mode == ScoreOutputMode.ScoreOnBlack ? Res("Panel2") : Res("Blue");
         _monitorLabel.Text = _output.OutputReady ? $"{ModeName(_s.Mode)} · {_output.OutputStatus}" : "Not going out: no HDMI output chosen";
 
