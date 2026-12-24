@@ -94,7 +94,7 @@ public class ScoreReplayTests
         var s = new ScoreLinkSettings();
         Assert.True(s.Replay.HideScore);
         Assert.True(s.Replay.ShowBadge);
-        Assert.Equal(8, s.Replay.AtemInput);
+        Assert.Equal(6, s.Replay.AtemInput);
         Assert.Equal(ScoreVideoFit.Fill, s.VideoFit);
     }
 }

@@ -152,9 +152,9 @@ public sealed class ScoreReplaySettings
     /// <summary>Treat the replay as on air whenever the ATEM Program is <see cref="AtemInput"/> (needs ATEM control on).</summary>
     public bool FollowAtem { get; set; } = true;
 
-    /// <summary>ATEM input of the replay (Endora Replay's output, default HDMI 8). May be the laptop's own input
+    /// <summary>ATEM input of the replay (default 6, the vMix replay input in the Endora set-up; Endora Replay's own output is usually 8). May be the laptop's own input
     /// when the playout NDI feed shown by the laptop is the replay.</summary>
-    public int AtemInput { get; set; } = 8;
+    public int AtemInput { get; set; } = 6;
 
     /// <summary>Hide the score page during the replay (only with <see cref="ScoreReplayLook.App"/>).</summary>
     public bool HideScore { get; set; } = true;

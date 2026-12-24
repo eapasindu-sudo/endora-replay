@@ -23,7 +23,7 @@ cropping the edges if the NDI picture has another shape; *Fit* shows the whole p
 
 ## Replay: score hides, REPLAY badge at the bottom right
 
-A replay counts as on air when the ATEM Program is the **ATEM replay input** (default 8; needs ATEM control on), or
+A replay counts as on air when the ATEM Program is the **ATEM replay input** (default 6, the vMix replay input; set 8 if Endora Replay feeds HDMI 8; needs ATEM control on), or
 while **REPLAY (F4)** is pressed. Who draws the replay look is chosen under **Replay**:
 
 - **Score site does it** (default). For the Endora score site overlay link (`…/overlay/<username>`). The app calls the
