@@ -78,3 +78,13 @@ To ship an update to installed PCs, use either way:
 
 If the repository is private, installed PCs cannot read its releases without a token. Keep releases in a
 public repository, or publish them to a public releases-only repository and point Release source at it.
+
+## Endora Replay Tester
+
+```powershell
+dotnet test tests/EndoraReplay.Tester.Tests -c Release
+dotnet run --project src/EndoraReplay.Tester.App
+```
+
+CI packs it as `EndoraReplayTester-tester-Setup.exe` on the Velopack channel `tester` and adds it to the same release.
+See [REPLAY_TESTER.md](REPLAY_TESTER.md).

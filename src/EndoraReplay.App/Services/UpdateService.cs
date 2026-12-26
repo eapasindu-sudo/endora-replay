@@ -17,8 +17,8 @@ public enum UpdateStatus
 }
 
 /// <summary>
-/// Automatic updates from GitHub Releases via Velopack. Updates download in the background but are only
-/// applied when the operator presses "Restart &amp; install", never while recording or on air.
+/// Automatic updates from GitHub Releases via Velopack. Updates download in the background and install when Endora
+/// closes, or straight away when the operator presses the update button; never while a replay is on air.
 /// </summary>
 public sealed class UpdateService
 {
@@ -99,6 +99,21 @@ public sealed class UpdateService
             }
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>
+    /// Called as Endora closes: hands a downloaded update to the installer, which waits for Endora to exit, installs
+    /// silently and does not restart it. The next start is the new version. Never runs while Endora is open.
+    /// </summary>
+    public void InstallOnExit()
+    {
+        if (_pending is null || !_settings.InstallOnClose || !_manager.IsInstalled) return;
+        try
+        {
+            _diag.Info(LogCategory.Update, $"Installing {_pending.TargetFullRelease.Version} now that Endora is closing");
+            _manager.WaitExitThenApplyUpdates(_pending.TargetFullRelease, silent: true, restart: false);
+        }
+        catch (Exception e) { _diag.Warn(LogCategory.Update, $"Install on close failed: {e.Message}"); }
     }
 
     /// <summary>Applies the downloaded update and restarts. Caller must ensure nothing is on air.</summary>

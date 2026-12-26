@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Endora Replay Tester engine: mock ATEM (network protocol), mock vMix (TCP API), mock video sources, the
+       ATEM picture compositor and the full system check. No Windows dependencies, so it is tested on any OS. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>EndoraReplay.Tester</RootNamespace>
+    <Product>Endora Replay Tester</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibAtem" Version="1.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EndoraReplay.Tester.Tests" />
+  </ItemGroup>
+</Project>

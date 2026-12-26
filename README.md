@@ -42,6 +42,7 @@ Video always travels over HDMI. The network carries only control and the phone r
 |---|---|
 | [docs/ENDORA_SCORE.md](docs/ENDORA_SCORE.md) | **Endora Score** laptop app: score web link + the playout's live NDI feed on the laptop HDMI into the ATEM |
 | [docs/VMIX_MODE.md](docs/VMIX_MODE.md) | vMix replay with ATEM + stinger automation, Companion and vMix shortcuts |
+| [docs/REPLAY_TESTER.md](docs/REPLAY_TESTER.md) | Endora Replay Tester: mock ATEM, replay PC, playout PC and cameras, and the full system check |
 | [docs/BUILD.md](docs/BUILD.md) | Building, testing, packaging the installer, releasing updates |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Every setting, with the example in `config/settings.example.json` |
 | [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) | Dependency, licensing and hardware compatibility report |

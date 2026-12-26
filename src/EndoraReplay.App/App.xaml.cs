@@ -15,6 +15,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Exit += (_, _) => (_host?.Updates ?? _vmixHost?.Updates)?.InstallOnExit();
         DispatcherUnhandledException += OnUnhandled;
         // Endora licence key: needed before anything starts.
         if (!await Licence.EnsureAsync())
