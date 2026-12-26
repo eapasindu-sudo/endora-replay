@@ -384,6 +384,10 @@ public sealed class VmixBridge : IAsyncDisposable
             }
         }
 
+        // The cut was only sent; wait until the ATEM reports the vMix input on Program. Otherwise the watcher can see
+        // the old Program for a moment and take it for an operator cutting away by hand.
+        await WaitForAtemProgramAsync(vmixIn, ct).ConfigureAwait(false);
+
         var now = _vmix.Snapshot;
         lock (_gate)
         {
@@ -693,6 +697,13 @@ public sealed class VmixBridge : IAsyncDisposable
     {
         var remaining = targetMs - _clock.ElapsedMilliseconds;
         if (remaining > 0) await Task.Delay(TimeSpan.FromMilliseconds(remaining), ct).ConfigureAwait(false);
+    }
+
+    private async Task WaitForAtemProgramAsync(int input, CancellationToken ct)
+    {
+        var until = _clock.ElapsedMilliseconds + 5000;
+        while ((_atem.Snapshot.ProgramInput != input || _atem.Snapshot.InTransition) && _atem.Snapshot.Connected && _clock.ElapsedMilliseconds < until)
+            await Task.Delay(10, ct).ConfigureAwait(false);
     }
 
     private async Task WaitForAtemTransitionAsync(CancellationToken ct)
