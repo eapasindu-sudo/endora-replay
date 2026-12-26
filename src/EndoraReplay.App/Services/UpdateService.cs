@@ -27,11 +27,13 @@ public sealed class UpdateService
     private readonly UpdateManager _manager;
     private UpdateInfo? _pending;
 
-    public UpdateService(UpdateSettings settings, DiagnosticsService diagnostics)
+    /// <param name="channel">Velopack release channel. Null = the default channel (Endora Replay). Endora Score uses its own.</param>
+    public UpdateService(UpdateSettings settings, DiagnosticsService diagnostics, string? channel = null)
     {
         _settings = settings;
         _diag = diagnostics;
-        _manager = new UpdateManager(new GithubSource(settings.RepositoryUrl, null, settings.IncludePrereleases));
+        var source = new GithubSource(settings.RepositoryUrl, null, settings.IncludePrereleases);
+        _manager = channel is null ? new UpdateManager(source) : new UpdateManager(source, new UpdateOptions { ExplicitChannel = channel });
     }
 
     public static string CurrentVersionText =>

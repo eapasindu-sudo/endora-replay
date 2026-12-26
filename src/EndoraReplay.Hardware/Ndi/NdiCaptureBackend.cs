@@ -57,11 +57,11 @@ internal sealed class NdiReceiver : IDisposable
 
     public readonly record struct Frame(int Width, int Height, int Stride, int FourCC, int FrameRateN, int FrameRateD, IntPtr Data, NdiInterop.VideoFrameV2 Raw);
 
-    public static NdiReceiver Connect(string sourceName)
+    public static NdiReceiver Connect(string sourceName, string receiverName = "Endora Replay")
     {
         if (!NdiInterop.EnsureInitialized()) throw new IOException(NdiInterop.UnavailableReason);
         var name = Marshal.StringToCoTaskMemUTF8(sourceName);
-        var recvName = Marshal.StringToCoTaskMemUTF8("Endora Replay");
+        var recvName = Marshal.StringToCoTaskMemUTF8(receiverName);
         try
         {
             var settings = new NdiInterop.RecvCreateV3

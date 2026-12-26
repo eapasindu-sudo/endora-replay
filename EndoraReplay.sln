@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EndoraReplay.Tester.App", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EndoraReplay.Tester.Tests", "tests\EndoraReplay.Tester.Tests\EndoraReplay.Tester.Tests.csproj", "{8EF39B8D-4EC2-4F56-A41A-34BA8EDC5206}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EndoraScore.App", "src\EndoraScore.App\EndoraScore.App.csproj", "{0EC501EB-AC9C-40B4-9C81-4B2324094225}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -129,6 +131,18 @@ Global
 		{8EF39B8D-4EC2-4F56-A41A-34BA8EDC5206}.Release|x64.Build.0 = Release|Any CPU
 		{8EF39B8D-4EC2-4F56-A41A-34BA8EDC5206}.Release|x86.ActiveCfg = Release|Any CPU
 		{8EF39B8D-4EC2-4F56-A41A-34BA8EDC5206}.Release|x86.Build.0 = Release|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Debug|x64.Build.0 = Debug|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Debug|x86.Build.0 = Debug|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Release|x64.ActiveCfg = Release|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Release|x64.Build.0 = Release|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Release|x86.ActiveCfg = Release|Any CPU
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -142,5 +156,6 @@ Global
 		{AD710CBC-3530-4057-AA8C-64848EE4A95F} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{45D83896-B8BA-487F-ABC9-CFDBF24F239F} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{8EF39B8D-4EC2-4F56-A41A-34BA8EDC5206} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{0EC501EB-AC9C-40B4-9C81-4B2324094225} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal
