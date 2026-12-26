@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Endora Replay Tester: a separate Windows app with its own installer and update channel ("tester"). It stands in
+       for the ATEM, the replay PC (vMix + scoreboard display), the playout PC and the cameras, so the whole Endora
+       set-up can be checked without the hardware. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>EndoraReplay.Tester.App</RootNamespace>
+    <AssemblyName>EndoraReplayTester</AssemblyName>
+    <Product>Endora Replay Tester</Product>
+    <ApplicationIcon>..\EndoraReplay.App\Assets\endora.ico</ApplicationIcon>
+    <StartupObject>EndoraReplay.Tester.App.Program</StartupObject>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Shared with Endora Replay so both apps look the same. -->
+    <Page Include="..\EndoraReplay.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
+    <Compile Include="..\EndoraReplay.App\Output\DisplayInfo.cs" Link="Shared\DisplayInfo.cs" />
+    <Resource Include="..\EndoraReplay.App\Assets\endora.ico" Link="Assets\endora.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EndoraReplay.Tester.Core\EndoraReplay.Tester.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -50,6 +50,9 @@ jobs:
       - name: Test
         run: dotnet test tests/EndoraReplay.Core.Tests -c Release --no-restore --logger "trx;LogFileName=results.trx"
 
+      - name: Test Endora Replay Tester (mock ATEM and vMix against Endora's real ATEM and vMix code)
+        run: dotnet test tests/EndoraReplay.Tester.Tests -c Release --no-restore
+
       - name: Publish (win-x64, self-contained)
         run: >
           dotnet publish src/EndoraReplay.App/EndoraReplay.App.csproj -c Release -r win-x64 --self-contained
@@ -86,3 +89,35 @@ jobs:
         run: >
           vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
           --merge --publish --tag ${{ github.event.release.tag_name }} --outputDir Releases
+
+      # Endora Replay Tester: its own installer and its own update channel ("tester"), so it updates from the same
+      # GitHub releases as Endora Replay without the apps mixing up their packages.
+      - name: Publish Endora Replay Tester (win-x64, self-contained)
+        run: >
+          dotnet publish src/EndoraReplay.Tester.App/EndoraReplay.Tester.App.csproj -c Release -r win-x64 --self-contained
+          -p:Version=${{ steps.ver.outputs.version }} -o publish-tester
+
+      - name: Download previous Endora Replay Tester release (for delta updates)
+        if: steps.ver.outputs.release != 'false'
+        continue-on-error: true
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} --channel tester --outputDir ReleasesTester
+
+      - name: Pack Endora Replay Tester installer
+        run: >
+          vpk pack --packId EndoraReplayTester --channel tester --packVersion ${{ steps.ver.outputs.version }} --packDir publish-tester
+          --mainExe EndoraReplayTester.exe --packTitle "Endora Replay Tester" --packAuthors "Endora"
+          --icon src/EndoraReplay.App/Assets/endora.ico --outputDir ReleasesTester
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: EndoraReplayTester-${{ steps.ver.outputs.version }}
+          path: ReleasesTester/*
+
+      - name: Add Endora Replay Tester to the release
+        if: steps.ver.outputs.release != 'false'
+        continue-on-error: true # never let the tester break an Endora Replay release
+        run: >
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+          --merge --publish --channel tester --outputDir ReleasesTester
+          --tag ${{ github.event_name == 'release' && github.event.release.tag_name || format('v{0}', steps.ver.outputs.version) }}
