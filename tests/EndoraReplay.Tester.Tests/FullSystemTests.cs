@@ -55,7 +55,7 @@ public class MockVmixTests
 [Collection("Atem port")]
 public class FullSystemTests(ITestOutputHelper output)
 {
-    private static TesterSettings RigSettings() => new() { VmixPort = 0, FramesPerSecond = 10, CameraLinks = ["", "", "", ""] };
+    private static TesterSettings RigSettings() => new() { VmixPort = 0, FramesPerSecond = 10, CameraLinks = ["", "", "", "", ""] };
 
     private async Task<(TestRig Rig, SystemCheck Check, bool Passed)> Run(AppSettings endoraSettings, bool render = false, bool reconnect = false, TesterSettings? rigSettings = null)
     {
@@ -92,6 +92,23 @@ public class FullSystemTests(ITestOutputHelper output)
         await using var _ = rig;
         Assert.True(passed, check.Report());
         Assert.Equal(CheckResult.Skipped, Step(check, "Keyed stinger").Result);
+    }
+
+    [Theory]
+    [InlineData(VmixStingerMode.CoverCut)]
+    [InlineData(VmixStingerMode.AtemOnly)]
+    [InlineData(VmixStingerMode.Keyed)]
+    public async Task A_slow_ATEM_reply_is_not_taken_for_an_operator_cutting_away(VmixStingerMode mode)
+    {
+        var rig = new TestRig(RigSettings());
+        rig.AtemServer.LatencyMs = 120;
+        rig.Start(render: false);
+        await using var _ = rig;
+        await using var endora = await EndoraStack.StartAsync(rig, EndoraStack.DefaultSettings(mode));
+        var check = new SystemCheck(rig) { IncludeReconnect = false, OnAirMs = 1500 };
+        var passed = await check.RunAsync();
+        output.WriteLine(check.Report());
+        Assert.True(passed, check.Report());
     }
 
     [Fact]
@@ -204,7 +221,7 @@ public class PictureTests
     [Fact]
     public async Task Rig_draws_program_with_the_dsk_keyed_over_it()
     {
-        await using var rig = new TestRig(new TesterSettings { ScoreboardOnAtStart = false, CameraLinks = ["", "", "", ""] });
+        await using var rig = new TestRig(new TesterSettings { ScoreboardOnAtStart = false, CameraLinks = ["", "", "", "", ""] });
         rig.Switcher.SetProgram(1);
         rig.RenderOnce();
         var before = new uint[960 * 540];
@@ -263,7 +280,9 @@ public class VideoLinkTests
     public void Defaults_have_the_four_match_links()
     {
         var s = new TesterSettings();
-        Assert.Equal(4, s.CameraLinks.Count);
-        Assert.All(s.CameraLinks, l => Assert.StartsWith("https://www.youtube.com/watch?v=", l));
+        Assert.Equal(5, s.CameraLinks.Count);
+        Assert.All(s.CameraLinks.Take(4), l => Assert.StartsWith("https://www.youtube.com/watch?v=", l));
+        Assert.Equal("", s.CameraLinks[4]); // the drone: drawn until a link is pasted
+        Assert.Equal(("5", InputSourceKind.Camera), (s.Inputs[7].Detail, s.Inputs[7].Kind));
     }
 }

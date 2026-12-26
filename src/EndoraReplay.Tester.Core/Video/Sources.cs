@@ -62,10 +62,10 @@ public sealed class BarsSource(string label) : IFrameSource
 /// A simulated cricket camera: sky, a mown outfield, the pitch, stumps and a moving ball, with the camera name and a
 /// running timecode. Each camera looks from a different angle so they are easy to tell apart.
 /// </summary>
-public sealed class CameraSource(int number, string? name = null) : IFrameSource
+public sealed partial class CameraSource(int number, string? name = null) : IFrameSource
 {
     public int Number { get; } = number;
-    public string Name { get; set; } = name ?? $"CAM {number}";
+    public string Name { get; set; } = name ?? (number == 5 ? "DRONE" : $"CAM {number}");
 
     /// <summary>When set, the camera shows this video link instead of the drawn scene.</summary>
     public VideoLinkPlayer? Video { get; set; }
@@ -94,6 +94,11 @@ public sealed class CameraSource(int number, string? name = null) : IFrameSource
     /// <summary>Draws the scene of camera <paramref name="camera"/> at <paramref name="ms"/>; also used by the vMix replay picture.</summary>
     public static void Draw(Frame f, long ms, int camera, string label, string? overlay)
     {
+        if (camera == 5)
+        {
+            DrawDrone(f, ms, label, overlay);
+            return;
+        }
         var w = f.Width;
         var h = f.Height;
         var t = ms / 1000.0;
@@ -151,6 +156,63 @@ public sealed class CameraSource(int number, string? name = null) : IFrameSource
         var labelH = Math.Max(14, h / 18);
         Painter.Label(f, label, 18, 14, labelH, Frame.Rgb(255, 255, 255), Frame.Rgb(0, 0, 0));
         Painter.Label(f, Timecode.At(ms), w - 18, h - labelH - 14, labelH, Frame.Rgb(255, 255, 255), Frame.Rgb(0, 0, 0), TextAlign.Right);
+        if (overlay is not null) Painter.Label(f, overlay, w / 2, 14, labelH, Frame.Rgb(20, 20, 20), Frame.Rgb(255, 200, 40), TextAlign.Center);
+    }
+}
+
+public sealed partial class CameraSource
+{
+    /// <summary>Camera 5, the drone: the ground from above, slowly orbiting, with the oval, the square and the pitch.</summary>
+    private static void DrawDrone(Frame f, long ms, string label, string? overlay)
+    {
+        var w = f.Width;
+        var h = f.Height;
+        var t = ms / 1000.0;
+        var angle = t * 0.08;
+        var (sin, cos) = Math.SinCos(angle);
+        var zoom = 1.0 + 0.15 * Math.Sin(t * 0.21);
+        var cx = w / 2.0;
+        var cy = h / 2.0;
+        var radius = h * 0.62 * zoom;
+        Parallel.For(0, h, y =>
+        {
+            var row = y * w;
+            for (var x = 0; x < w; x++)
+            {
+                // Ground coordinates, rotated with the drone's orbit.
+                var dx = (x - cx) / radius;
+                var dy = (y - cy) / radius;
+                var gx = dx * cos - dy * sin;
+                var gy = dx * sin + dy * cos;
+                var r = Math.Sqrt(gx * gx * 0.8 + gy * gy);
+                uint c;
+                if (r > 1.08) c = ((int)((gx + gy) * 9) & 1) == 0 ? Frame.Rgb(120, 120, 128) : Frame.Rgb(150, 30, 40); // stands
+                else if (r > 1.0) c = Frame.Rgb(235, 235, 235); // boundary rope
+                else
+                {
+                    var stripe = ((int)Math.Floor((gx + 2) * 7) & 1) == 0;
+                    c = stripe ? Frame.Rgb(44, 128, 50) : Frame.Rgb(56, 146, 60);
+                    if (Math.Abs(gx) < 0.33 && Math.Abs(gy) < 0.3) c = Frame.Rgb(70, 150, 70); // square
+                    if (Math.Abs(gx) < 0.035 && Math.Abs(gy) < 0.2) c = Frame.Rgb(200, 172, 122); // pitch
+                    if (Math.Abs(Math.Sqrt(gx * gx * 0.8 + gy * gy) - 0.55) < 0.006) c = Frame.Rgb(230, 230, 230); // 30-yard circle
+                }
+                f.Pixels[row + x] = c;
+            }
+        });
+        // Players as dots.
+        for (var i = 0; i < 11; i++)
+        {
+            var a = i * 0.57 + Math.Sin(t * 0.2 + i) * 0.05;
+            var pr = 0.25 + 0.6 * ((i * 37 % 11) / 11.0);
+            var gx = Math.Cos(a) * pr / Math.Sqrt(0.8);
+            var gy = Math.Sin(a) * pr;
+            var sx = cx + (gx * cos + gy * sin) * radius;
+            var sy = cy + (-gx * sin + gy * cos) * radius;
+            Painter.Circle(f, sx, sy, 4, Frame.Rgb(30, 60, 160));
+        }
+        var labelH = Math.Max(14, h / 18);
+        Painter.Label(f, label, 18, 14, labelH, Frame.Rgb(255, 255, 255), Frame.Rgb(0, 0, 0));
+        Painter.Label(f, $"ALT 85m  {Timecode.At(ms)}", w - 18, h - labelH - 14, labelH, Frame.Rgb(255, 255, 255), Frame.Rgb(0, 0, 0), TextAlign.Right);
         if (overlay is not null) Painter.Label(f, overlay, w / 2, 14, labelH, Frame.Rgb(20, 20, 20), Frame.Rgb(255, 200, 40), TextAlign.Center);
     }
 }

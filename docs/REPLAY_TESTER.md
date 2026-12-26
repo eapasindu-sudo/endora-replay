@@ -6,11 +6,12 @@ hardware, so the whole Endora set-up can be checked on one PC before a match:
 | Real thing | In the tester |
 |---|---|
 | ATEM Mini Extreme | **Mock ATEM** on UDP 9910: Program/Preview, CUT, AUTO (mix, dip, wipe, push), T-bar, 4 upstream keys, 2 DSKs, fade to black, input names, tally, multiview |
-| Replay PC: vMix | **Mock vMix** on TCP 8099: black Colour input, Replay input (play, pause, events, cameras 1-8, speed), Camera 1-4 inputs, Stinger 1-4 with a length and transition point |
+| Replay PC: vMix | **Mock vMix** on TCP 8099: black Colour input, Replay input (play, pause, events, cameras 1-8, speed), Camera 1-4 inputs, Camera 5 (Drone), Stinger 1-4 with a length and transition point |
 | Replay PC: display 1 → ATEM 6 | The mock vMix output (black, replay, cameras, stinger) |
 | Replay PC: display 2 → ATEM 7 | Mock scoreboard: a score bar on black, ticking by itself or from buttons |
-| Playout PC → ATEM 5 | Mock playout picture |
+| Playout PC → ATEM 5 | Mock playout picture, or the **real playout PC over NDI** (set the input to NDI and pick its NDI source) |
 | Cameras → ATEM 1-4 | Four cameras, each playing a **cricket match video link** (YouTube, a file or a stream), or a drawn mock camera. The same four cameras are the mock vMix's Camera 1-4 inputs |
+| Drone → ATEM 8 | Camera 5, a drone: its own video link, or a drawn top-down orbit of the ground. Also the mock vMix's Camera 5 input |
 | This PC's own outputs | Any ATEM input can show **a display or a window of this PC**, e.g. Endora's real replay output or scoreboard window |
 
 ![Multiview](images/tester-multiview.png)
@@ -49,10 +50,17 @@ a window or full screen on any display.
 
 ## Match videos
 
-Cameras 1-4 play the links in the *Cameras* tab. Playing needs FFmpeg and, for YouTube links, yt-dlp; the tester
+Cameras 1-5 (5 is the drone) play the links in the *Cameras* tab. Playing needs FFmpeg and, for YouTube links, yt-dlp; the tester
 downloads both from their official GitHub releases into `%LocalAppData%\EndoraReplayTester\tools` the first time
 (or press *Get video tools*). Files loop; streams reconnect. The vMix replay picture shows the live camera with a
 REPLAY label (the mock does not record).
+
+## Playout PC over NDI
+
+In *ATEM inputs*, set input 5 (or any input) to *NDI*, open its list to see the NDI sources on the network, pick the
+playout PC's output and press *Apply*. The picture is scaled to fit with black bars and shows NO NDI SIGNAL while
+nothing arrives; it reconnects by itself. NDI needs the free NDI Runtime: *Score & playout → Install NDI Runtime*
+downloads NDI's own installer, the same way Endora does.
 
 ## Updates
 

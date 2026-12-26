@@ -87,8 +87,8 @@ public sealed class MainWindow : Window
     private readonly TextBlock _setupText = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
     private readonly TextBox _apiUrl = Box(260), _apiCode = Box(160);
 
-    private readonly TextBox[] _camLinks = Enumerable.Range(0, 4).Select(_ => new TextBox()).ToArray();
-    private readonly TextBlock[] _camStatus = Enumerable.Range(0, 4).Select(_ => new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap }).ToArray();
+    private readonly TextBox[] _camLinks = Enumerable.Range(0, TesterSettings.CameraCount).Select(_ => new TextBox()).ToArray();
+    private readonly TextBlock[] _camStatus = Enumerable.Range(0, TesterSettings.CameraCount).Select(_ => new TextBlock { FontSize = 11, TextWrapping = TextWrapping.Wrap }).ToArray();
     private readonly TextBlock _toolsStatus = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) };
     private readonly Button _toolsBtn = new() { Content = "Get video tools (FFmpeg + yt-dlp)", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly ListBox _log = new() { FontFamily = new FontFamily("Consolas"), FontSize = 11 };
@@ -175,6 +175,7 @@ public sealed class MainWindow : Window
     {
         InputSourceKind.DisplayCapture when !string.IsNullOrWhiteSpace(r.Detail) => ScreenCaptureSource.ForDisplay(r.Detail),
         InputSourceKind.WindowCapture when !string.IsNullOrWhiteSpace(r.Detail) => ScreenCaptureSource.ForWindow(r.Detail),
+        InputSourceKind.Ndi when !string.IsNullOrWhiteSpace(r.Detail) => new NdiFrameSource(r.Detail),
         _ => null,
     };
 
@@ -490,12 +491,12 @@ public sealed class MainWindow : Window
         {
             TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 0, 0, 10),
             Text = "Each camera plays a cricket match video: a YouTube link, a video file on this PC, or a stream address (HLS, RTMP, RTSP, SRT). " +
-                   "The same four cameras go into the mock ATEM (inputs set to \"Mock camera\" 1-4) and into the mock vMix as its Camera 1-4 inputs, " +
+                   "Camera 5 is the drone. The same cameras go into the mock ATEM (inputs 1-4 and the drone on 8) and into the mock vMix as its Camera 1-5 inputs, " +
                    "so the vMix replay shows the match too. Leave a link empty for the drawn mock camera.",
         });
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < TesterSettings.CameraCount; i++)
         {
-            sp.Children.Add(new TextBlock { Text = $"Camera {i + 1}", Style = (Style)FindResource("Label"), Margin = new Thickness(0, 6, 0, 2) });
+            sp.Children.Add(new TextBlock { Text = i == 4 ? "Camera 5: drone" : $"Camera {i + 1}", Style = (Style)FindResource("Label"), Margin = new Thickness(0, 6, 0, 2) });
             sp.Children.Add(_camLinks[i]);
             sp.Children.Add(_camStatus[i]);
         }
@@ -542,6 +543,7 @@ public sealed class MainWindow : Window
         (InputSourceKind.Black, "Nothing (black)"),
         (InputSourceKind.DisplayCapture, "This PC: a display"),
         (InputSourceKind.WindowCapture, "This PC: a window"),
+        (InputSourceKind.Ndi, "NDI (e.g. the real playout PC)"),
     ];
 
     private FrameworkElement BuildInputsTab()
@@ -589,6 +591,24 @@ public sealed class MainWindow : Window
         form.Children.Add(Labeled("Pictures per second", _fpsBox));
         sp.Children.Add(form);
         sp.Children.Add(_scoreAtStart);
+        sp.Children.Add(new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = Res("Dim"), Margin = new Thickness(0, 10, 0, 4),
+            Text = "Playout PC over NDI: set input 5 (or any input) to \"NDI\", open the list to find the playout PC's NDI output, and Apply. " +
+                   "NDI needs the free NDI Runtime on this PC.",
+        });
+        var ndiBtn = new Button { Content = "Install NDI Runtime", HorizontalAlignment = HorizontalAlignment.Left };
+        var ndiText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+        ndiBtn.Click += async (_, _) =>
+        {
+            ndiBtn.IsEnabled = false;
+            var err = await EndoraReplay.App.Services.NdiRuntimeInstaller.DownloadAndRunAsync(new Progress<string>(t => ndiText.Text = t), _life.Token);
+            ndiText.Text = err ?? "NDI's installer is open: finish it, then pick the NDI source again.";
+            NdiFrameSource.Retry();
+            ndiBtn.IsEnabled = true;
+        };
+        sp.Children.Add(ndiBtn);
+        sp.Children.Add(ndiText);
         var apply = new Button { Content = "Apply", Style = (Style)FindResource("BtnBlue"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 0) };
         apply.Click += (_, _) => ApplyForm();
         sp.Children.Add(apply);
@@ -601,12 +621,13 @@ public sealed class MainWindow : Window
         var k = kind.SelectedIndex >= 0 ? Kinds[kind.SelectedIndex].Kind : InputSourceKind.Black;
         detail.ItemsSource = k switch
         {
-            InputSourceKind.Camera => new[] { "1", "2", "3", "4", "5", "6", "7", "8" },
+            InputSourceKind.Camera => new[] { "1", "2", "3", "4", "5" },
             InputSourceKind.DisplayCapture => DisplayInfo.List().Select(d => d.DeviceName).ToArray(),
             InputSourceKind.WindowCapture => ScreenCaptureSource.WindowTitles().ToArray(),
+            InputSourceKind.Ndi => NdiFrameSource.FindSources().ToArray(),
             _ => Array.Empty<string>(),
         };
-        detail.IsEnabled = k is InputSourceKind.Camera or InputSourceKind.DisplayCapture or InputSourceKind.WindowCapture;
+        detail.IsEnabled = k is InputSourceKind.Camera or InputSourceKind.DisplayCapture or InputSourceKind.WindowCapture or InputSourceKind.Ndi;
         detail.Text = text;
     }
 
@@ -801,7 +822,7 @@ public sealed class MainWindow : Window
             FillDetail(_inputRows[i].Kind, _inputRows[i].Detail);
             _inputRows[i].Detail.Text = r.Detail;
         }
-        for (var i = 0; i < 4; i++) _camLinks[i].Text = _settings.CameraLinks[i];
+        for (var i = 0; i < TesterSettings.CameraCount; i++) _camLinks[i].Text = _settings.CameraLinks[i];
         _replayInputBox.SelectedIndex = _settings.ReplayAtemInput - 1;
         _scoreInputBox.SelectedIndex = _settings.ScoreboardAtemInput - 1;
         _keyerBox.SelectedIndex = _settings.ScoreboardKeyer == ScoreboardKeyerChoice.Dsk2 ? 0 : 1;
@@ -830,7 +851,7 @@ public sealed class MainWindow : Window
                 Detail = detail.Text.Trim(),
             };
         }
-        for (var i = 0; i < 4; i++) _settings.CameraLinks[i] = _camLinks[i].Text.Trim();
+        for (var i = 0; i < TesterSettings.CameraCount; i++) _settings.CameraLinks[i] = _camLinks[i].Text.Trim();
         _settings.ReplayAtemInput = _replayInputBox.SelectedIndex + 1;
         _settings.ScoreboardAtemInput = _scoreInputBox.SelectedIndex + 1;
         _settings.ScoreboardKeyer = _keyerBox.SelectedIndex == 1 ? ScoreboardKeyerChoice.UpstreamKey1 : ScoreboardKeyerChoice.Dsk2;
@@ -893,7 +914,7 @@ public sealed class MainWindow : Window
         _ftbBtn.Background = s.FadeToBlack > 0 ? Res("Red") : Res("Input");
         if (!_tbar.IsMouseCaptureWithin) _tbar.Value = s.InTransition ? s.TransitionPosition : 0;
 
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < TesterSettings.CameraCount; i++)
         {
             var video = _rig.Camera(i + 1).Video;
             _camStatus[i].Text = video is null ? "Drawn mock camera" : $"{video.Status}" + (video.FramesReceived > 0 ? $" · {video.FramesReceived} frames" : "");

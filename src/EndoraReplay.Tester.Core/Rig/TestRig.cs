@@ -146,7 +146,7 @@ public sealed class TestRig : IAsyncDisposable
         InputSourceKind.ReplayPcScoreboard => Scoreboard,
         InputSourceKind.Bars => new BarsSource($"HDMI {input}"),
         InputSourceKind.Black => new SolidSource(0xFF000000, "Black (nothing plugged in)"),
-        InputSourceKind.DisplayCapture or InputSourceKind.WindowCapture =>
+        InputSourceKind.DisplayCapture or InputSourceKind.WindowCapture or InputSourceKind.Ndi =>
             CaptureFactory?.Invoke(r) ?? new SolidSource(Frame.Rgb(40, 0, 0), "Capture not available", "CAPTURE NOT AVAILABLE"),
         _ => new SolidSource(0xFF000000, "Black"),
     };

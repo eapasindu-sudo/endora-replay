@@ -23,6 +23,10 @@
     <!-- Shared with Endora Replay so both apps look the same. -->
     <Page Include="..\EndoraReplay.App\Themes\Dark.xaml" Link="Themes\Dark.xaml" />
     <Compile Include="..\EndoraReplay.App\Output\DisplayInfo.cs" Link="Shared\DisplayInfo.cs" />
+    <Compile Include="..\EndoraReplay.App\Services\NdiRuntimeInstaller.cs" Link="Shared\NdiRuntimeInstaller.cs" />
+    <Compile Include="..\EndoraReplay.Hardware\Ndi\NdiInterop.cs" Link="Shared\NdiInterop.cs" />
+    <Compile Include="..\EndoraReplay.Hardware\Ndi\NdiRuntime.cs" Link="Shared\NdiRuntime.cs" />
+    <Using Include="System.IO" />
     <Resource Include="..\EndoraReplay.App\Assets\endora.ico" Link="Assets\endora.ico" />
   </ItemGroup>
   <ItemGroup>

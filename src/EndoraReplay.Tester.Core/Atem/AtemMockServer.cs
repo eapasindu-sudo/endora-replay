@@ -238,7 +238,37 @@ public sealed class AtemMockServer : IAsyncDisposable
         ThreadPool.QueueUserWorkItem(_ => ClientsChanged?.Invoke());
     }
 
+    /// <summary>Extra delay before state changes reach the clients, to simulate a slow network or a busy switcher.</summary>
+    public int LatencyMs { get; set; }
+
+    private readonly System.Threading.Channels.Channel<(long Due, IReadOnlyList<ICommand> Commands)> _delayed =
+        System.Threading.Channels.Channel.CreateUnbounded<(long, IReadOnlyList<ICommand>)>();
+    private Task? _delayLoop;
+
     private void OnBroadcast(IReadOnlyList<ICommand> commands)
+    {
+        var delay = LatencyMs;
+        if (delay <= 0)
+        {
+            Send(commands);
+            return;
+        }
+        // One queue keeps the order: a later change never overtakes an earlier one.
+        _delayLoop ??= Task.Run(DelayLoopAsync);
+        _delayed.Writer.TryWrite((Now + delay, commands));
+    }
+
+    private async Task DelayLoopAsync()
+    {
+        await foreach (var (due, commands) in _delayed.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            var wait = due - Now;
+            if (wait > 0) await Task.Delay((int)wait).ConfigureAwait(false);
+            Send(commands);
+        }
+    }
+
+    private void Send(IReadOnlyList<ICommand> commands)
     {
         foreach (var s in _sessions.Values)
         {

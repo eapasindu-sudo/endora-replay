@@ -16,12 +16,14 @@ public enum InputSourceKind
     DisplayCapture,
     /// <summary>A window of this PC found by its title, captured (Windows only).</summary>
     WindowCapture,
+    /// <summary>An NDI source on the network, e.g. the real playout PC's NDI output (Windows, NDI Runtime).</summary>
+    Ndi,
 }
 
 public sealed class InputRoute
 {
     public InputSourceKind Kind { get; set; }
-    /// <summary>Camera number for <see cref="InputSourceKind.Camera"/>; display device name or window title for captures.</summary>
+    /// <summary>Camera number for <see cref="InputSourceKind.Camera"/>; display device name or window title for captures; NDI source name.</summary>
     public string Detail { get; set; } = "";
     public string Name { get; set; } = "";
 }
@@ -61,8 +63,11 @@ public sealed class TesterSettings
 
     public int FramesPerSecond { get; set; } = 25;
 
+    /// <summary>Cameras 1-4 on the ground and camera 5, the drone.</summary>
+    public const int CameraCount = 5;
+
     /// <summary>
-    /// Video links for cameras 1-4 (YouTube links of cricket matches, video files or stream addresses). Each camera
+    /// Video links for cameras 1-5 (5 = drone) (YouTube links of cricket matches, video files or stream addresses). Each camera
     /// plays its link into its ATEM input and into the mock vMix's camera input. Empty = the drawn mock camera.
     /// </summary>
     public List<string> CameraLinks { get; set; } = DefaultCameraLinks();
@@ -73,6 +78,7 @@ public sealed class TesterSettings
         "https://www.youtube.com/watch?v=fx-Xi51MNqU",
         "https://www.youtube.com/watch?v=vp4yaXCYPIM",
         "https://www.youtube.com/watch?v=YSx35WMJq3w",
+        "",
     ];
 
     /// <summary>Where FFmpeg and yt-dlp are kept (set by the app).</summary>
@@ -91,7 +97,7 @@ public sealed class TesterSettings
         new() { Kind = InputSourceKind.Playout, Name = "Playout PC" },
         new() { Kind = InputSourceKind.ReplayPcVmix, Name = "vMix Replay" },
         new() { Kind = InputSourceKind.ReplayPcScoreboard, Name = "Scoreboard" },
-        new() { Kind = InputSourceKind.Bars, Name = "HDMI 8" },
+        new() { Kind = InputSourceKind.Camera, Detail = "5", Name = "Drone" },
     ];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
@@ -123,8 +129,8 @@ public sealed class TesterSettings
         while (Inputs.Count < defaults.Count) Inputs.Add(defaults[Inputs.Count]);
         if (Inputs.Count > defaults.Count) Inputs.RemoveRange(defaults.Count, Inputs.Count - defaults.Count);
         CameraLinks ??= [];
-        while (CameraLinks.Count < 4) CameraLinks.Add("");
-        if (CameraLinks.Count > 4) CameraLinks.RemoveRange(4, CameraLinks.Count - 4);
+        while (CameraLinks.Count < CameraCount) CameraLinks.Add("");
+        if (CameraLinks.Count > CameraCount) CameraLinks.RemoveRange(CameraCount, CameraLinks.Count - CameraCount);
         ReplayAtemInput = Math.Clamp(ReplayAtemInput, 1, 8);
         ScoreboardAtemInput = Math.Clamp(ScoreboardAtemInput, 1, 8);
         StingerLengthMs = Math.Clamp(StingerLengthMs, 100, 10000);

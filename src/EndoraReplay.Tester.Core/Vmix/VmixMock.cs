@@ -51,7 +51,7 @@ public sealed record VmixMockSnapshot(
 /// <summary>
 /// A vMix stand-in for the replay PC, speaking the vMix TCP API on port 8099 the way Endora Replay uses it: XML,
 /// XMLTEXT, TALLY, SUBSCRIBE TALLY/ACTS, FUNCTION. It has a black Colour input, a Replay input (play, pause, events,
-/// cameras, speed) and four camera inputs (the same four cameras the ATEM gets), and runs Stinger1-4 with a length and a transition point, swapping Program at
+/// cameras, speed) and five camera inputs, camera 5 being the drone (the same cameras the ATEM gets), and runs Stinger1-4 with a length and a transition point, swapping Program at
 /// the transition point as vMix does.
 /// </summary>
 public sealed class VmixMock : IAsyncDisposable
@@ -61,7 +61,7 @@ public sealed class VmixMock : IAsyncDisposable
     public const int BlackInput = 1;
     public const int ReplayInput = 2;
     public const int FirstCameraInput = 3;
-    public const int CameraCount = 4;
+    public const int CameraCount = 5;
 
     private sealed class Client(TcpClient tcp, string name)
     {
@@ -86,6 +86,7 @@ public sealed class VmixMock : IAsyncDisposable
         new(4, "Capture", "Camera 2", "Cam 2"),
         new(5, "Capture", "Camera 3", "Cam 3"),
         new(6, "Capture", "Camera 4", "Cam 4"),
+        new(7, "Capture", "Camera 5 (Drone)", "Drone"),
     ];
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
